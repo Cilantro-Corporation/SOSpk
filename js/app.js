@@ -2045,7 +2045,7 @@
   // Solo se abren enlaces https (y http de dos webs oficiales de cámaras que aún no tienen https): nunca javascript:, data:, etc.
   var HTTP_OK = /^http:\/\/(mct\.gencat\.cat|www\.bcn\.cat)\//i;
   // Cámaras: solo de los organismos que las publican (si alguien manipulara los datos, no podría meter un enlace a otra web)
-  var CAM_OK = /^https?:\/\/([a-z0-9-]+\.)*(dgt\.es|gencat\.cat|bcn\.cat|valencia\.es|malaga\.eu|terrassa\.cat|madrid\.es|bizkaimove\.com|vitoria-gasteiz\.org)\//i;
+  var CAM_OK = /^https?:\/\/([a-z0-9-]+\.)*(dgt\.es|gencat\.cat|bcn\.cat|valencia\.es|malaga\.eu|terrassa\.cat|madrid\.es|bizkaimove\.com|vitoria-gasteiz\.org|vigo\.org)\//i;
   function camLink(url) { if (typeof url === 'string' && CAM_OK.test(url)) openLink(url); else toast('Enlace de cámara no válido'); }
   function openLink(url) {
     url = String(url || '');
