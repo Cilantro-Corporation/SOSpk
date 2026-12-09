@@ -2046,7 +2046,30 @@
   var HTTP_OK = /^http:\/\/(mct\.gencat\.cat|www\.bcn\.cat)\//i;
   // Cámaras: solo de los organismos que las publican (si alguien manipulara los datos, no podría meter un enlace a otra web)
   var CAM_OK = /^https?:\/\/([a-z0-9-]+\.)*(dgt\.es|gencat\.cat|bcn\.cat|valencia\.es|malaga\.eu|terrassa\.cat|madrid\.es|bizkaimove\.com|vitoria-gasteiz\.org|vigo\.org)\//i;
-  function camLink(url) { if (typeof url === 'string' && CAM_OK.test(url)) openLink(url); else toast('Enlace de cámara no válido'); }
+  function camLink(url) {
+    if (typeof url !== 'string' || !CAM_OK.test(url)) { toast('Enlace de cámara no válido'); return; }
+    // Vigo sirve el JPEG sin Content-Type: abierto en el navegador sale como texto. Se enseña en un visor propio (solo se enlaza, no se copia)
+    if (url.indexOf('https://camaras.vigo.org/') === 0) camView(url, 'Concello de Vigo'); else openLink(url);
+  }
+  function camView(url, fuente) {
+    var o = document.createElement('div'), s = o.style;
+    o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Imagen de la cámara');
+    s.position = 'fixed'; s.left = s.top = s.right = s.bottom = '0'; s.zIndex = '99999'; s.background = 'rgba(0,0,0,.88)';
+    s.display = 'flex'; s.flexDirection = 'column'; s.alignItems = 'center'; s.justifyContent = 'center'; s.padding = '16px'; s.cursor = 'pointer';
+    var img = new Image(), p = document.createElement('p');
+    img.alt = 'Imagen de la cámara'; img.referrerPolicy = 'no-referrer';
+    img.style.maxWidth = '100%'; img.style.maxHeight = '80vh'; img.style.borderRadius = '8px';
+    p.style.color = '#fff'; p.style.margin = '12px 0 0'; p.style.textAlign = 'center'; p.style.font = '500 15px Oswald, sans-serif';
+    p.textContent = 'Cargando la cámara…';
+    img.onload = function () { p.textContent = 'Fuente: ' + fuente + ' · Toca para cerrar'; };
+    img.onerror = function () { p.textContent = 'No se ha podido cargar la imagen de la cámara. Toca para cerrar'; };
+    img.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 't=' + Date.now();
+    o.appendChild(img); o.appendChild(p);
+    function cerrar() { if (o.parentNode) o.parentNode.removeChild(o); document.removeEventListener('keydown', tecla); }
+    function tecla(e) { if (e.key === 'Escape') cerrar(); }
+    o.addEventListener('click', cerrar); document.addEventListener('keydown', tecla);
+    document.body.appendChild(o);
+  }
   function openLink(url) {
     url = String(url || '');
     if (!/^https:\/\//i.test(url) &&!HTTP_OK.test(url) && !/^(mailto:|whatsapp:|geo:|maps:)/i.test(url)) return;
