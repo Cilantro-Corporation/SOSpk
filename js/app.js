@@ -2613,7 +2613,7 @@
   var SIT_WEB = 'https://raw.githubusercontent.com/Cilantro-Corporation/SOSpk/live/situation.xml';
   var sits = [], sitState = 'idle', sitAt = 0, sitPub = 0;
   var SIT_KINDS = { v16: ['V16', 'Baliza V16'], acc: ['🚨', 'Accidente'], cor: ['⛔', 'Corte'], obs: ['⚠️', 'Obstáculo'], obr: ['🚧', 'Obras'] };
-  var SIT_COL = { v16: '#FFB000', acc: '#FF4B3E', cor: '#FF4B3E', obs: '#FF9F1C', obr: '#F2D600' };
+  var SIT_COL = { v16: '#FFB000', acc: '#FF4B3E', cor: '#FF4B3E', obs: '#FF9F1C', obr: '#FF7A00' }; // obras en naranja: el amarillo es el de las carreteras provinciales
   var trfOn = S.readJSON('trfk', null);
   if (!trfOn || typeof trfOn !== 'object') trfOn = { acc: true, cor: true, obs: true, obr: true };
   var liveLayer = L.layerGroup().addTo(map);
@@ -2688,17 +2688,23 @@
     return L.divIcon({ className: 'pk-icon', html: pin, iconSize: null });
   }
   // La DGT da el inicio y el fin de la incidencia; unidos en recta cortan las curvas. Se recorta el tramo de la propia
-  // carretera entre esos dos puntos y el icono va a su mitad, sobre la carretera. Si no encaja, se deja como venía.
+  // carretera entre esos dos puntos y el icono va a su mitad, sobre la carretera. Si no encaja, no se pinta tramo
+  // (una recta larga sería falsa) y el icono va al punto de inicio que da la DGT.
   function sitPath(s) {
     if (s.geo !== undefined && s.geoC === C) return s.geo;
     s.geoC = C; s.geo = null;
     if (!s.lat0) { s.lat0 = s.lat; s.lon0 = s.lon; }
     s.lat = s.lat0; s.lon = s.lon0;
-    if (C && C.roadPath && s.road && s.pts.length > 1) {
-      var name = String(s.road).toUpperCase().replace(/\s+/g, '');
-      var r = C.roadPath(name, s.pts[0], s.pts[s.pts.length - 1]);
-      if (r && r.pts.length > 1) { s.geo = r; s.lat = r.mid[0]; s.lon = r.mid[1]; }
+    if (s.pts.length < 2) return null;
+    if (C && C.roadPath && s.road) {
+      var name = String(s.road).toUpperCase().replace(/\s+/g, ''), alt = name.replace(/-([A-Z])$/, '$1'), r = null;
+      [name, alt].forEach(function (n) { if (!r) r = C.roadPath(n, s.pts[0], s.pts[s.pts.length - 1]); });
+      if (r && r.pts.length > 1) { s.geo = r; s.lat = r.mid[0]; s.lon = r.mid[1]; return s.geo; }
     }
+    // Sin encaje: un tramo corto se deja tal cual; uno largo no se pinta y el icono va al inicio
+    var p0 = s.pts[0], p1 = s.pts[s.pts.length - 1], dLat = (p1[0] - p0[0]) * 111320, dLon = (p1[1] - p0[1]) * 111320 * Math.cos(p0[0] * Math.PI / 180);
+    if (Math.sqrt(dLat * dLat + dLon * dLon) <= 300) s.geo = { pts: s.pts, mid: [s.lat, s.lon] };
+    else { s.lat = p0[0]; s.lon = p0[1]; }
     return s.geo;
   }
   function renderLive() {
@@ -2727,7 +2733,13 @@
       }
       n++;
       var g = s.kind !== 'v16' ? sitPath(s) : null;
-      if (s.pts.length > 1 && z >= 11 && s.kind !== 'v16') L.polyline(g ? g.pts : s.pts, { color: SIT_COL[s.kind], weight: 5, opacity: 0.85, interactive: false }).addTo(liveLayer);
+      if (g && z >= 11) {
+        // Tramo afectado como cinta de balizamiento (borde oscuro y franjas de color y blanco): no se confunde con ninguna carretera
+        var col = gris ? '#888888' : SIT_COL[s.kind], op = gris ? 0.55 : 1;
+        L.polyline(g.pts, { color: '#111111', weight: 11, opacity: 0.75 * op, lineCap: 'butt', interactive: false }).addTo(liveLayer);
+        L.polyline(g.pts, { color: '#FFFFFF', weight: 7, opacity: op, lineCap: 'butt', interactive: false }).addTo(liveLayer);
+        L.polyline(g.pts, { color: col, weight: 7, opacity: op, dashArray: '12 10', lineCap: 'butt', interactive: false }).addTo(liveLayer);
+      }
       L.marker([s.lat, s.lon], { icon: sitIcon(s), keyboard: false, zIndexOffset: s.kind === 'v16' ? 900 : s.kind === 'acc' ? 800 : 400 })
         .on('click', function () { openItems(SIT_KINDS[s.kind][1], [sitItem(s)], sitNote()); }).addTo(liveLayer);
     });

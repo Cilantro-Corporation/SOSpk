@@ -698,17 +698,10 @@
       return out;
     }
 
-    // Trazado continuo de cada tramo (los trozos entre PK, unidos en orden), para recortar un tramo entre dos puntos
-    function chains(part) {
-      if (part.chains) return part.chains;
-      var out = [], cur = null;
-      part.rows.forEach(function (row) {
-        if (row[3] < 0) { cur = null; return; }
-        var p = seg(part, row[3]).pts;
-        if (!cur) { cur = p.slice(); out.push(cur); }
-        else { var last = cur[cur.length - 1]; for (var k = 0; k < p.length; k++) if (k || distance(last, p[0]) > 1) cur.push(p[k]); }
-      });
-      return (part.chains = out.filter(function (c) { return c.length > 1; }));
+    // PK más cercano de la carretera «name» a un punto (null si queda a más de tol metros)
+    function onRoad(name, p, tol) {
+      var r = nearest(p[0], p[1], tol, 400).filter(function (x) { return x.road === name; });
+      return r.length ? r[0] : null;
     }
     // Proyecta un punto sobre una línea: {d: distancia en m, i: tramo, t: posición en el tramo, at: metros desde el inicio}
     function project(line, p) {
@@ -731,21 +724,36 @@
     // Tramo de la carretera «name» entre los puntos a y b siguiendo su trazado (curvas incluidas).
     // Devuelve { pts, mid } o null si la carretera no está cargada o los puntos quedan a más de tol metros de ella.
     function roadPath(name, a, b, tol) {
-      tol = tol || 250;
-      var best = null;
-      (parts[name] || []).forEach(function (part) {
-        chains(part).forEach(function (line) {
-          var pa = project(line, a), pb = project(line, b);
-          if (!pa || !pb || pa.d > tol || pb.d > tol) return;
-          if (!best || pa.d + pb.d < best.score) best = { score: pa.d + pb.d, line: line, pa: pa, pb: pb };
+      tol = tol || 1200; // la DGT a veces da el inicio o el fin en el cruce, a cientos de metros de la carretera
+      if (!parts[name]) return null;
+      var na = onRoad(name, a, tol), nb = onRoad(name, b, tol);
+      if (!na || !nb) return null;
+      var rev = na.km > nb.km, lo = rev ? nb : na, hi = rev ? na : nb;
+      // Trozos de la carretera que caen entre los dos PK, en orden de kilómetro (de todas las provincias)
+      var items = [];
+      parts[name].forEach(function (part) {
+        part.rows.forEach(function (row, i) {
+          var k0 = row[0];
+          if (row[3] >= 0) {
+            var u = seg(part, row[3]), to = part.rows[i + u.jump], k1 = to ? to[0] : k0;
+            if (k1 > lo.km && k0 < hi.km) items.push({ k0: k0, k1: k1, pts: u.pts });
+          } else if (k0 > lo.km && k0 < hi.km) items.push({ k0: k0, k1: k0, pts: [[row[1] / 1e5, row[2] / 1e5]] });
         });
       });
-      if (!best) return null;
-      var line = best.line, s = best.pa, e = best.pb, rev = false;
-      if (s.at > e.at) { var x = s; s = e; e = x; rev = true; }
-      var pts = [pointAt(line, s)];
-      for (var k = s.i; k < e.i; k++) pts.push(line[k]);
-      pts.push(pointAt(line, e));
+      items.sort(function (x, y) { return x.k0 - y.k0 || y.k1 - x.k1; });
+      var pts = [[lo.lat, lo.lon]], covered = lo.km;
+      var add = function (p) { if (distance(pts[pts.length - 1], p) > 1) pts.push(p); };
+      items.forEach(function (it) {
+        if (covered > lo.km && it.k0 < covered - 1e-6) return; // la otra calzada o un trozo ya recorrido
+        var p = it.pts;
+        if (p.length > 1) {
+          var ps = it.k0 < lo.km ? project(p, [lo.lat, lo.lon]) : null, pe = it.k1 > hi.km ? project(p, [hi.lat, hi.lon]) : null;
+          for (var k = ps ? ps.i : 0, end = pe ? pe.i - 1 : p.length - 1; k <= end; k++) add(p[k]);
+        } else add(p[0]);
+        covered = Math.max(covered, it.k1);
+      });
+      add([hi.lat, hi.lon]);
+      if (pts.length < 2) pts.push([hi.lat, hi.lon]);
       if (rev) pts.reverse();
       // Punto medio por distancia recorrida, sobre la propia carretera
       var total = 0, cum = [0];
