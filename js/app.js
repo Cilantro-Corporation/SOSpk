@@ -2687,6 +2687,20 @@
     if (s.kind !== 'v16') pin.style.borderColor = SIT_COL[s.kind];
     return L.divIcon({ className: 'pk-icon', html: pin, iconSize: null });
   }
+  // La DGT da el inicio y el fin de la incidencia; unidos en recta cortan las curvas. Se recorta el tramo de la propia
+  // carretera entre esos dos puntos y el icono va a su mitad, sobre la carretera. Si no encaja, se deja como venía.
+  function sitPath(s) {
+    if (s.geo !== undefined && s.geoC === C) return s.geo;
+    s.geoC = C; s.geo = null;
+    if (!s.lat0) { s.lat0 = s.lat; s.lon0 = s.lon; }
+    s.lat = s.lat0; s.lon = s.lon0;
+    if (C && C.roadPath && s.road && s.pts.length > 1) {
+      var name = String(s.road).toUpperCase().replace(/\s+/g, '');
+      var r = C.roadPath(name, s.pts[0], s.pts[s.pts.length - 1]);
+      if (r && r.pts.length > 1) { s.geo = r; s.lat = r.mid[0]; s.lon = r.mid[1]; }
+    }
+    return s.geo;
+  }
   function renderLive() {
     liveLayer.clearLayers();
     var chip = $('v16Chip');
@@ -2703,7 +2717,7 @@
     if (lyrOn('v16')) v.forEach(function (s) { items.push(s); });
     if (lyrOn('trf')) mySits().forEach(function (s) { items.push(s); });
     var grid = {}, order = { v16: 0, acc: 1, cor: 2, obs: 3, obr: 4 }, n = 0;
-    items.filter(function (s) { return b.contains([s.lat, s.lon]); }).sort(function (x, y) { return order[x.kind] - order[y.kind]; }).forEach(function (s) {
+    items.filter(function (s) { if (s.kind !== 'v16') sitPath(s); return b.contains([s.lat, s.lon]); }).sort(function (x, y) { return order[x.kind] - order[y.kind]; }).forEach(function (s) {
       if (n >= 500) return;
       if (s.kind !== 'v16' && s.kind !== 'acc') {
         if (z < 8) return;
@@ -2712,7 +2726,8 @@
         grid[k] = 1;
       }
       n++;
-      if (s.pts.length > 1 && z >= 11 && s.kind !== 'v16') L.polyline(s.pts, { color: SIT_COL[s.kind], weight: 5, opacity: 0.85, interactive: false }).addTo(liveLayer);
+      var g = s.kind !== 'v16' ? sitPath(s) : null;
+      if (s.pts.length > 1 && z >= 11 && s.kind !== 'v16') L.polyline(g ? g.pts : s.pts, { color: SIT_COL[s.kind], weight: 5, opacity: 0.85, interactive: false }).addTo(liveLayer);
       L.marker([s.lat, s.lon], { icon: sitIcon(s), keyboard: false, zIndexOffset: s.kind === 'v16' ? 900 : s.kind === 'acc' ? 800 : 400 })
         .on('click', function () { openItems(SIT_KINDS[s.kind][1], [sitItem(s)], sitNote()); }).addTo(liveLayer);
     });
