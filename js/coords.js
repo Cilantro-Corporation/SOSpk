@@ -1,4 +1,3 @@
-/* SOSpk — lector de coordenadas en varios formatos (sin red: nunca visita los enlaces) */
 (function (root) {
   'use strict';
 
@@ -10,10 +9,9 @@
     return valid(lat, lon) ? { lat: lat, lon: lon, format: format } : null;
   }
 
-  // Enlaces de Google Maps, Apple Maps, WhatsApp, geo:
   function fromUrl(s) {
     var t = s;
-    try { t = decodeURIComponent(s.replace(/\+/g, ' ')); } catch (e) { /* se usa tal cual */ }
+    try { t = decodeURIComponent(s.replace(/\+/g, ' ')); } catch (e) {   }
     var m = /!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(t);
     if (m) return out(+m[1], +m[2], 'Google Maps');
     m = /[?&](?:q|query|ll|sll|daddr|destination|center|coordinate|saddr|loc)=(?:loc:)?\s*(-?\d{1,3}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)/i.exec(t);
@@ -31,9 +29,8 @@
     return /^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/kgs)\//i.test(s.trim());
   }
 
-  // Texto: decimal, grados-minutos(-segundos), con o sin N/S/E/O/W
   function fromText(s, commaDecimal) {
-    // Las marcas de grados/minutos/segundos se sustituyen por d/m/s en minúscula (no confundir con S = sur)
+
     var t = s.toUpperCase()
       .replace(/\bLAT(ITUD)?\b|\bLON(GITUD)?\b|\bLNG\b/g, ' ')
       .replace(/[º°˚]/g, ' d ')
@@ -41,7 +38,7 @@
       .replace(/[′’'`´]/g, ' m ');
     if (commaDecimal) t = t.replace(/(\d),(\d)/g, '$1.$2');
     t = t.replace(/[,;/]/g, ' ');
-    // Letras permitidas: N S E W O (oeste) y las marcas d m s
+
     var tokens = t.match(/-?\d+(?:\.\d+)?|[A-Za-z]+/g);
     if (!tokens) return null;
     var nums = [], hemis = [], seq = [];
@@ -50,7 +47,7 @@
       if (/^-?\d/.test(tk)) { nums.push(+tk); seq.push({ n: +tk, raw: tk }); }
       else if (/^[NSEWO]$/.test(tk)) { hemis.push(tk); seq.push({ h: tk }); }
       else if (/^[dms]$/.test(tk)) { seq.push({ unit: tk }); }
-      else return null; // otras letras: no es una coordenada
+      else return null;
     }
     if (hemis.length !== 0 && hemis.length !== 2) return null;
     if (nums.length !== 2 && nums.length !== 4 && nums.length !== 6) return null;
@@ -74,7 +71,7 @@
       var half = nums.length / 2;
       var all = seq.filter(function (x) { return x.n != null; });
       groups = [{ h: null, v: all.slice(0, half) }, { h: null, v: all.slice(half) }];
-      // Sin hemisferio y sin símbolos de grado, exigimos decimales (para no confundir con "A 2 44")
+
       if (half === 1 && !/\./.test(all[0].raw + all[1].raw)) return null;
     }
 
@@ -98,7 +95,6 @@
     return out(lat, lon, fmt);
   }
 
-  // Devuelve {lat, lon, format} | {short: true} | null
   function parse(input) {
     var s = String(input == null ? '' : input).trim();
     if (!s || s.length > 2000) return null;
@@ -113,7 +109,6 @@
     return (!hasDot && fromText(s, true)) || fromText(s, false);
   }
 
-  // Texto para copiar: se pega tal cual en el buscador de Google Maps y lleva al punto ("40.629420, -3.148750")
   function forMaps(lat, lon) { return lat.toFixed(6) + ', ' + lon.toFixed(6); }
 
   root.KMCoords = { parse: parse, isShortLink: isShortLink, forMaps: forMaps };

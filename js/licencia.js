@@ -1,8 +1,3 @@
-/* SOSpk — licencia PRO firmada (sin cuentas).
-   Una licencia es un texto  SOSPK1.<payload en base64url>.<firma Ed25519 en base64url>  que el servidor firma al cobrar
-   (Stripe) y que la app comprueba SIN conexión con la clave pública de config.js. Ver docs/premium/COBROS-Y-LICENCIAS.md.
-   Aquí solo hay funciones puras (se prueban con tools/test-licencia.mjs). Necesita vendor/nacl/nacl-fast.min.js (tweetnacl).
-   Todavía NO está conectada a isPremium(): se enchufa cuando se decidan los canales de cobro. */
 (function (root) {
   'use strict';
 
@@ -43,8 +38,6 @@
     return s;
   }
 
-  // Acepta la licencia pegada tal cual, partida en líneas o dentro de un enlace (…#licencia=SOSPK1.…).
-  // Devuelve los candidatos: primero el texto como viene (por si va seguido de más palabras) y luego sin espacios (por si se partió en líneas).
   var RE = /SOSPK1\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+/;
   function candidates(text) {
     if (typeof text !== 'string') return [];
@@ -55,14 +48,12 @@
   }
   function extract(text) { var c = candidates(text); return c.length ? c[0] : null; }
 
-  /* verify(texto, clavePublicaB64u, ahoraEnSegundos, idsRevocados) -> { ok, reason, plan, id, exp, org, seats, daysLeft }
-     reason: 'formato' | 'version' | 'firma' | 'plan' | 'caducada' | 'revocada' | 'reloj' | 'sinclave' */
   function verify(text, pubKey, now, revoked) {
     var c = candidates(text), r = { ok: false, reason: 'formato' };
     for (var i = 0; i < c.length; i++) {
       r = verifyOne(c[i], pubKey, now, revoked);
-      if (r.ok) r.token = c[i];                                                 // la licencia tal cual vale: es la que se guarda
-      if (r.ok || (r.reason !== 'formato' && r.reason !== 'firma')) return r;  // si falla por formato o firma se prueba el otro candidato
+      if (r.ok) r.token = c[i];
+      if (r.ok || (r.reason !== 'formato' && r.reason !== 'firma')) return r;
     }
     return r;
   }
@@ -84,7 +75,7 @@
     if (!PLANES[p.plan] || typeof p.id !== 'string' || !p.id || typeof p.iat !== 'number' || typeof p.exp !== 'number') return { ok: false, reason: 'formato' };
     var r = { plan: p.plan, id: p.id, exp: p.exp, org: typeof p.org === 'string' ? p.org : '', seats: typeof p.seats === 'number' ? p.seats : 0 };
     now = typeof now === 'number' ? now : Math.floor(Date.now() / 1000);
-    if (p.iat > now + 2 * 86400) { r.ok = false; r.reason = 'reloj'; return r; }  // el móvil tiene la fecha muy atrasada
+    if (p.iat > now + 2 * 86400) { r.ok = false; r.reason = 'reloj'; return r; }
     if (revoked && revoked.indexOf && revoked.indexOf(p.id) >= 0) { r.ok = false; r.reason = 'revocada'; return r; }
     if (p.exp <= now) { r.ok = false; r.reason = 'caducada'; return r; }
     r.ok = true; r.reason = ''; r.daysLeft = Math.ceil((p.exp - now) / 86400);

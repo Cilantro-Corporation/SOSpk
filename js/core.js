@@ -1,4 +1,3 @@
-/* SOSpk — núcleo de cálculo (sin dependencias, usable en navegador y en Node para tests) */
 (function (root) {
   'use strict';
 
@@ -6,20 +5,17 @@
   var RAD = Math.PI / 180;
   var TYPE_ORDER = { A: 0, N: 1, R: 2, P: 3 };
   var CARDINAL = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
-  // Carreteras provinciales / de diputación o locales (solo para el color y la forma en el mapa):
-  // - prefijos que siempre son de diputación o locales (GU, CU, TO, AB, CR, BA, CC, HU, TE, ZP, DSA, PP, VP, BV, GIV...)
-  // - "X-P-" / "X-V-" / "X-L-" (AV-P-675, CU-V-5014, HU-V-2021, ZA-L-...)
-  // - prefijo de provincia + 4 cifras (SE-3200, LE-5711, CV-4115...); con 3 cifras son autonómicas (AV-500, CA-131, AC-552...)
+
   var PROV_ANY = /^(AB|CR|CU|CUV|GU|TO|BA|CC|HU|TE|Z|ZP|DSA|PP|VP|DP|EP|CP|JA|JV|BV|BP|GIV|GIP|LV|TV|TP|CHE|DESC|SC|HF|HFO)-/;
   var PROV_PV = /^[A-Z]{1,3}-[PVL]-/;
   var PROV_LONG = /^(AL|CA|CO|GR|H|J|MA|SE|AV|BU|LE|P|SA|SG|SO|VA|ZA|AC|LU|OU|PO|B|GI|L|T|LP|CV|BI)-\d{4}/;
-  // Dos cifras con prefijo que no es estatal (M-40, SE-30, CM-41, AS-17, GC-15...): suelen ser autovías, pero no siempre
+
   var SHORT_LOCAL = /^(?!(A|AP|R|E)-)[A-Z]{1,3}-\d{1,2}$/;
 
   function key(s) {
     return String(s || '').toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g, '');
   }
-  // A: autovía / autopista · N: nacional · R: autonómica · P: provincial o local
+
   function isLocal(name) { return PROV_PV.test(name) || PROV_ANY.test(name) || PROV_LONG.test(name); }
   function roadType(name) {
     if (/^N-/.test(name)) return 'N';
@@ -27,7 +23,6 @@
     return isLocal(name) ? 'P' : 'R';
   }
 
-  // "44,3" | "44.3" | "44+300" | "km 44" -> 44.3 ; NaN si no es válido
   function parseKm(input) {
     var s = String(input == null ? '' : input).trim().replace(/\s+/g, '').replace(/^(km|pk)/i, '');
     if (!s || s.length > 12) return NaN;
@@ -49,14 +44,12 @@
     var y = (b[0] - a[0]) * RAD;
     return Math.sqrt(x * x + y * y) * R;
   }
-  // Rumbo de a hacia b en grados (0 = norte, 90 = este)
+
   function bearing(a, b) {
     var x = (b[1] - a[1]) * Math.cos(((a[0] + b[0]) / 2) * RAD), y = b[0] - a[0];
     return ((Math.atan2(x, y) / RAD) + 360) % 360;
   }
 
-  // ---------- Topónimos del Nomenclátor (municipios, pueblos, parajes): validación y búsqueda ----------
-  // lugares/parajes: { v, code, t: [tipos], base: [lat0, lon0], r: [[nombre, dlat, dlon, tipo], ...] } (diezmilésimas)
   function validPlaces(d, code) {
     if (!d || typeof d !== 'object' || d.code !== code || !/^\d{8,12}$/.test(String(d.v)) || !Array.isArray(d.t) || !Array.isArray(d.r) || !Array.isArray(d.base)) return false;
     if (d.r.length > 300000 || d.t.length > 200 || !isFinite(d.base[0]) || !isFinite(d.base[1]) || Math.abs(d.base[0]) > 90 || Math.abs(d.base[1]) > 180) return false;
@@ -67,7 +60,7 @@
     }
     return true;
   }
-  // municipios: { v, r: [[nombre, lat·1e4, lon·1e4, provincia], ...] }
+
   function validMunicipios(d) {
     if (!d || typeof d !== 'object' || !/^\d{8,12}$/.test(String(d.v)) || !Array.isArray(d.r) || d.r.length > 20000) return false;
     for (var i = 0; i < d.r.length; i++) {
@@ -77,9 +70,9 @@
     }
     return true;
   }
-  // Texto normalizado para comparar: mayúsculas, sin tildes, palabras separadas por un espacio
+
   function words(s) { return String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]+/g, ' ').trim(); }
-  // Filas listas para buscar: {n, lat, lon, t (tipo), prov, rank (0 municipio … 2 paraje), w (palabras)}
+
   function placeEntries(d, kind) {
     var out = [];
     if (kind === 'municipios') {
@@ -93,7 +86,7 @@
     }
     return out;
   }
-  // Busca por el principio del nombre o de cualquiera de sus palabras («torija», «tio casillas», «valdeave»)
+
   function searchPlaces(lists, query, limit) {
     var q = words(query);
     if (q.length < 2) return [];
@@ -114,8 +107,6 @@
     return hits.slice(0, limit || 8).map(function (h) { return h.e; });
   }
 
-  // ---------- Cámaras de tráfico (PRO): validación y búsqueda ----------
-  // { v, code, r: [[lat·1e5, lon·1e5, nombre, carretera, km|null, enlace, fuente], ...] }
   function validCamaras(d, code) {
     if (!d || typeof d !== 'object' || d.code !== code || !/^\d{8,12}$/.test(String(d.v)) || !Array.isArray(d.r) || d.r.length > 5000) return false;
     for (var i = 0; i < d.r.length; i++) {
@@ -129,7 +120,7 @@
   function camaraEntries(d) {
     return d.r.map(function (x) { return { lat: x[0] / 1e5, lon: x[1] / 1e5, name: x[2], road: x[3], km: x[4], url: x[5], src: x[6], prov: d.code }; });
   }
-  // La cámara más cercana a un punto (metros) dentro de maxM; null si no hay
+
   function nearestCamara(list, lat, lon, maxM) {
     var best = null, dl = maxM / 111000 + 0.002;
     for (var i = 0; i < list.length; i++) {
@@ -141,14 +132,13 @@
     return best;
   }
 
-  // ---------- Zonas y rutas (PRO): perímetro y área sobre la esfera ----------
   function pathLength(pts, closed) {
     var L = 0;
     for (var i = 1; i < pts.length; i++) L += distance(pts[i - 1], pts[i]);
     if (closed && pts.length > 2) L += distance(pts[pts.length - 1], pts[0]);
     return L;
   }
-  // Área en m² de un polígono (lat, lon) con la fórmula del exceso esférico por tramos (error despreciable para zonas de hasta cientos de km)
+
   function polygonArea(pts) {
     var n = pts.length;
     if (n < 3) return 0;
@@ -168,9 +158,6 @@
     return (m2 < 1e7 ? Math.round(m2 / 1e4) / 100 : Math.round(m2 / 1e5) / 10).toString().replace('.', ',') + ' km²';
   }
 
-  // ---------- Incidencias de tráfico y balizas V16 (DGT, Punto de Acceso Nacional) ----------
-  // Feed DATEX II de situaciones. Cada «situationRecord» activo se reduce a un punto: { id, kind, sub, lat, lon, pts, road, km, mun, prov, dir, start, end }
-  // kind: 'v16' baliza V16 conectada · 'acc' accidente · 'cor' corte · 'obs' obstáculo · 'obr' obras
   var SIT_SUB = { vehicleStuck: 'Vehículo detenido', objectOnTheRoad: 'Objeto en la calzada', rockfalls: 'Desprendimiento', obstructionOnTheRoad: 'Obstáculo en la vía',
     flooding: 'Inundación', avalanches: 'Alud', vehicleWithOverwideLoad: 'Carga ancha', spillageOnTheRoad: 'Vertido', vehicleOnFire: 'Vehículo en llamas',
     accident: 'Accidente', roadworks: 'Obras', roadClosed: 'Carretera cortada', carriagewayClosures: 'Calzada cortada', intermittentShortTermClosures: 'Cortes intermitentes',
@@ -178,14 +165,13 @@
     newRoadworksLayout: 'Nueva disposición por obras', weightRestrictionInOperation: 'Restricción de peso', infrastructureDamage: 'Daños en la vía' };
   var SIT_CUTS = /^(roadClosed|carriagewayClosures|intermittentShortTermClosures)$/;
   var SIT_OBS = /^(vehicleObstruction|obstruction|environmentalObstruction|infrastructureDamageObstruction)$/;
-  // Focos de calor de satélite (NASA FIRMS: VIIRS y MODIS, últimas 24 h). El texto puede traer varios CSV seguidos, cada uno con su cabecera.
-  // mask (opcional): fuentes fijas de calor [[lat·1e4, lon·1e4], ...] (industria, minas, vertederos; ver tools/build-calor-fijo.mjs). Los focos a menos de 0,8 km de una se descartan.
+
   function staticIndex(mask) {
     if (!mask || !mask.length) return null;
     if (mask._ix) return mask._ix;
     var ix = {};
     for (var i = 0; i < mask.length; i++) { var k = Math.floor(mask[i][0] / 100) + ':' + Math.floor(mask[i][1] / 100); (ix[k] = ix[k] || []).push(mask[i]); }
-    try { Object.defineProperty(mask, '_ix', { value: ix }); } catch (e) { /* si no se puede guardar, se recalcula */ }
+    try { Object.defineProperty(mask, '_ix', { value: ix }); } catch (e) {   }
     return ix;
   }
   function isStaticHeat(ix, lat, lon) {
@@ -218,16 +204,14 @@
       var key = Math.round(lat * 300) + ':' + Math.round(lon * 300);
       var fr = +f[cols.frp];
       if (out[key] && out[key].t >= t) continue;
-      // w y h: tamaño real del píxel en km (VIIRS ≈ 0,4 km; el MODIS, de 1 km, no se usa para dibujar superficie)
+
       var sw = +f[cols.scan], sh = +f[cols.track];
       out[key] = { lat: lat, lon: lon, t: t, sat: viirs ? 'VIIRS' : 'MODIS', frp: isFinite(fr) ? fr : 0,
         w: viirs ? (sw >= 0.2 && sw <= 1.2 ? sw : 0.4) : 0, h: viirs ? (sh >= 0.2 && sh <= 1.2 ? sh : 0.4) : 0 };
     }
     return Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return b.t - a.t; }).slice(0, 6000);
   }
-  // Agrupa los focos VIIRS (píxeles de unos 375 m) en manchas: los que distan menos de 0,9 km se unen. Los focos MODIS (1 km) que caen a menos de 1,5 km
-  // de un VIIRS se descartan (el VIIRS es más preciso); los demás quedan solos. Devuelve { n, t0 (el más antiguo), t1 (el más reciente), frp (suma, MW),
-  // ha (superficie de los píxeles, estimada), lat, lon (centro), bb [sur, oeste, norte, este], pts }, el más reciente primero.
+
   function fireClusters(hots) {
     var vi = [], mo = [], i, j, g = {}, CL = 0.015, CO = 0.02;
     for (i = 0; i < hots.length; i++) (hots[i].w > 0 ? vi : mo).push(hots[i]);
@@ -299,8 +283,6 @@
     return out;
   }
 
-  // ---------- Puntos de agua para emergencias (hidrantes, balsas…): datos de OpenStreetMap por provincia ----------
-  // { v, code, r: [[lat·1e5, lon·1e5, tipo, nombre], ...] }   tipo: 0 hidrante · 1 toma de aspiración · 2 depósito · 3 charca contraincendios · 4 balsa o embalse pequeño
   function validAgua(d, code) {
     if (!d || typeof d !== 'object' || d.code !== code || !/^\d{8,12}$/.test(String(d.v)) || !Array.isArray(d.r) || d.r.length > 60000) return false;
     for (var i = 0; i < d.r.length; i++) {
@@ -314,9 +296,6 @@
     return d.r.map(function (x) { return { lat: x[0] / 1e5, lon: x[1] / 1e5, t: x[2], n: x[3] || '', prov: d.code }; });
   }
 
-  // ---------- Avisos meteorológicos vigentes (Meteoalarm / AEMET) ----------
-  // Las zonas de aviso de España (EMMA_ID ES070-ES251) van en bloques consecutivos por provincia, en orden alfabético.
-  // Las zonas costeras (ES840-ES890, «Costa - …») tienen la provincia de la zona terrestre del mismo nombre.
   var ZONE_BLOCKS = [['AL', 70, 73], ['CA', 74, 77], ['CO', 78, 80], ['GR', 81, 84], ['H', 85, 87], ['J', 88, 91], ['MA', 92, 95], ['SE', 96, 98], ['HU', 99, 101], ['TE', 102, 104],
     ['Z', 105, 107], ['O', 108, 112], ['PM', 113, 119], ['GC', 120, 124], ['TF', 125, 132], ['S', 133, 136], ['AV', 137, 139], ['BU', 140, 144], ['LE', 145, 147], ['P', 148, 149],
     ['SA', 150, 152], ['SG', 153, 154], ['SO', 155, 157], ['VA', 158, 158], ['ZA', 159, 160], ['AB', 161, 163], ['CR', 164, 167], ['CU', 168, 170], ['GU', 171, 173], ['TO', 174, 177],
@@ -336,7 +315,7 @@
     [/avalanche/i, 'Aludes'], [/flood/i, 'Inundaciones']];
   var AVISO_NIVELES = { yellow: ['Amarillo', 1], orange: ['Naranja', 2], red: ['Rojo', 3] };
   var unxml = function (s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&'); };
-  // Entradas del feed Atom de Meteoalarm para España; solo las vigentes en «now» (inicio ≤ ahora ≤ fin)
+
   function parseAvisos(xml, now) {
     var out = [], seen = {};
     String(xml).split('<entry>').slice(1).forEach(function (e) {
@@ -360,7 +339,6 @@
     return out;
   }
 
-  // ---------- Validación de un archivo de provincia descargado ----------
   function validProvince(d, code) {
     if (!d || typeof d !== 'object' || d.code !== code || !d.roads || typeof d.roads !== 'object' || !Array.isArray(d.segs)) return false;
     var names = Object.keys(d.roads);
@@ -385,7 +363,6 @@
     return true;
   }
 
-  // ---------- Validación del índice y los límites descargados de la web (APK: datos más nuevos) ----------
   function validIndex(x) {
     if (!x || typeof x !== 'object' || typeof x.v !== 'string' || !/^\d{8,12}$/.test(x.v) || !Array.isArray(x.provs) || !x.roads || typeof x.roads !== 'object') return false;
     if (x.provs.length < 1 || x.provs.length > 60) return false;
@@ -420,7 +397,7 @@
     }
     return true;
   }
-  // ¿La versión a ("1.10") es mayor que b ("1.9")?
+
   function newerVersion(a, b) {
     var x = String(a).split('.'), y = String(b).split('.');
     for (var i = 0; i < Math.max(x.length, y.length); i++) {
@@ -430,8 +407,6 @@
     return false;
   }
 
-  // index: {provs:[{code,name,community,bbox}], roads:{name:[[prov, a1,b1, a2,b2...], ...]}}
-  // provData: {XX: datosProvincia}
   function create(index, provData) {
     var allNames = Object.keys(index.roads).sort(function (a, b) {
       var ta = TYPE_ORDER[roadType(a)], tb = TYPE_ORDER[roadType(b)];
@@ -444,7 +419,6 @@
     var provName = {};
     index.provs.forEach(function (p) { provName[p.code] = p.name; });
 
-    // Partes cargadas por carretera: [{prov, h, rows, segs, cache}]
     var parts = {};
     var loaded = Object.keys(provData || {});
     loaded.forEach(function (code) {
@@ -481,7 +455,6 @@
       return pts[pts.length - 1].slice();
     }
 
-    // ---- Información de una carretera ----
     function provRanges(name) {
       return (index.roads[name] || []).map(function (e) {
         var r = [];
@@ -495,7 +468,7 @@
       if (infoCache[name]) return infoCache[name];
       var pr = provRanges(name);
       var mine = pr.filter(function (p) { return p.loaded; });
-      // Horquilla de km: solo la de las provincias cargadas si la carretera pasa por alguna
+
       var all = [];
       (mine.length ? mine : pr).forEach(function (p) { all = all.concat(p.ranges); });
       all.sort(function (a, b) { return a[0] - b[0]; });
@@ -507,7 +480,7 @@
         if (!best || part.rows.length > best.rows.length) best = part;
       });
       var type = roadType(name);
-      // "AS-15", "TE-20", "GC-15"...: con datos cargados, si casi no tiene doble calzada no es una autovía
+
       if (type === 'A' && SHORT_LOCAL.test(name) && ps.length && dual < Math.max(3, rows * 0.4)) type = isLocal(name) ? 'P' : 'R';
       return (infoCache[name] = {
         name: name,
@@ -529,7 +502,7 @@
       var k = key(input);
       var pool = allNames;
       if (!k) {
-        // Sin texto: primero las carreteras de las provincias cargadas
+
         return allNames.filter(function (n) { return parts[n]; }).slice(0, limit);
       }
       var digits = /^\d+$/.test(k);
@@ -541,7 +514,7 @@
       hits.sort(function (a, b) {
         var ea = key(a) === k ? 0 : 1, eb = key(b) === k ? 0 : 1;
         if (ea !== eb) return ea - eb;
-        var la = parts[a] ? 0 : 1, lb = parts[b] ? 0 : 1; // primero las cargadas
+        var la = parts[a] ? 0 : 1, lb = parts[b] ? 0 : 1;
         if (la !== lb) return la - lb;
         var ka = key(a).length, kb = key(b).length;
         if (ka !== kb) return ka - kb;
@@ -560,14 +533,12 @@
       return { road: resolveRoad(s), km: NaN };
     }
 
-    // Provincias (cargadas o no) en las que la carretera tiene ese km
     function provincesForKm(name, km) {
       return provRanges(name).filter(function (p) {
         return p.ranges.some(function (r) { return km >= r[0] - 0.001 && km <= r[1] + 0.001; });
       });
     }
 
-    // ---- Localizar un km ---- dir: 0 eje, 1 km creciente, -1 km decreciente
     function locate(name, km, dir) {
       var ps = parts[name];
       if (!ps || !isFinite(km)) return [];
@@ -611,7 +582,6 @@
       });
     }
 
-    // ---- Rejilla espacial para "PK más cercano" ----
     var CELL = 0.1;
     var grid = null;
     function buildGrid() {
@@ -665,8 +635,6 @@
       }).sort(function (x, y) { return x.d - y.d; }).slice(0, limit);
     }
 
-    // ---- Para pintar ----
-    // Cada PK con su tipo de carretera y "end" si es el primero o el último de un tramo de la carretera en esa provincia
     var markerList = null;
     function markers() {
       if (markerList) return markerList;
@@ -698,12 +666,11 @@
       return out;
     }
 
-    // PK más cercano de la carretera «name» a un punto (null si queda a más de tol metros)
     function onRoad(name, p, tol) {
       var r = nearest(p[0], p[1], tol, 400).filter(function (x) { return x.road === name; });
       return r.length ? r[0] : null;
     }
-    // Proyecta un punto sobre una línea: {d: distancia en m, i: tramo, t: posición en el tramo, at: metros desde el inicio}
+
     function project(line, p) {
       var cosLat = Math.cos(p[0] * RAD), px = p[1] * RAD * R * cosLat, py = p[0] * RAD * R, best = null, walked = 0;
       for (var k = 1; k < line.length; k++) {
@@ -721,15 +688,14 @@
       var a = line[pr.i - 1], b = line[pr.i];
       return [a[0] + (b[0] - a[0]) * pr.t, a[1] + (b[1] - a[1]) * pr.t];
     }
-    // Tramo de la carretera «name» entre los puntos a y b siguiendo su trazado (curvas incluidas).
-    // Devuelve { pts, mid } o null si la carretera no está cargada o los puntos quedan a más de tol metros de ella.
+
     function roadPath(name, a, b, tol) {
-      tol = tol || 1200; // la DGT a veces da el inicio o el fin en el cruce, a cientos de metros de la carretera
+      tol = tol || 1200;
       if (!parts[name]) return null;
       var na = onRoad(name, a, tol), nb = onRoad(name, b, tol);
       if (!na || !nb) return null;
       var rev = na.km > nb.km, lo = rev ? nb : na, hi = rev ? na : nb;
-      // Trozos de la carretera que caen entre los dos PK, en orden de kilómetro (de todas las provincias)
+
       var items = [];
       parts[name].forEach(function (part) {
         part.rows.forEach(function (row, i) {
@@ -744,7 +710,7 @@
       var pts = [[lo.lat, lo.lon]], covered = lo.km;
       var add = function (p) { if (distance(pts[pts.length - 1], p) > 1) pts.push(p); };
       items.forEach(function (it) {
-        if (covered > lo.km && it.k0 < covered - 1e-6) return; // la otra calzada o un trozo ya recorrido
+        if (covered > lo.km && it.k0 < covered - 1e-6) return;
         var p = it.pts;
         if (p.length > 1) {
           var ps = it.k0 < lo.km ? project(p, [lo.lat, lo.lon]) : null, pe = it.k1 > hi.km ? project(p, [hi.lat, hi.lon]) : null;
@@ -755,10 +721,10 @@
       add([hi.lat, hi.lon]);
       if (pts.length < 2) pts.push([hi.lat, hi.lon]);
       if (rev) pts.reverse();
-      // Punto medio por distancia recorrida, sobre la propia carretera
+
       var total = 0, cum = [0];
       for (var j = 1; j < pts.length; j++) { total += distance(pts[j - 1], pts[j]); cum.push(total); }
-      // Si el camino por la carretera es desproporcionado frente a la recta, no es el mismo tramo: mejor no inventar
+
       if (total > 4 * distance(a, b) + 1000) return null;
       var mid = pts[0];
       for (var q = 1; q < pts.length; q++) {
@@ -790,8 +756,6 @@
     };
   }
 
-  // ---------- Límites provinciales ----------
-  // borders: {arcs:[[lat*1e4, lon*1e4, deltas...]], provs:["GU", "CU|GU", ...]}
   function createBorders(borders) {
     var arcs = borders.arcs.map(function (f) {
       var pts = [], la = 0, lo = 0;
@@ -833,8 +797,7 @@
       for (var i = 0; i < codes.length; i++) if (inProv(codes[i], lat, lon)) return codes[i];
       return null;
     }
-    // Contorno de un conjunto de provincias: exterior (tramos con exactamente una provincia del conjunto)
-    // e interior (límites entre dos provincias del conjunto, para dibujarlos finos)
+
     function outline(codes) {
       var set = {};
       codes.forEach(function (c) { set[c] = 1; });
@@ -847,7 +810,7 @@
       });
       return { lines: lines, inner: inner, rings: chain(lines) };
     }
-    // Une tramos por sus extremos en anillos cerrados (para oscurecer el exterior)
+
     function chain(lines) {
       var k = function (p) { return p[0].toFixed(4) + ',' + p[1].toFixed(4); };
       var ends = {};

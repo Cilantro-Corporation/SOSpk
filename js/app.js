@@ -1,8 +1,6 @@
-/* SOSpk — interfaz */
 (function () {
   'use strict';
 
-  // No se permite abrir la app incrustada dentro de otra web (evita engaños tipo "clickjacking")
   if (window.top !== window.self) {
     document.body.textContent = 'Abre SOSpk directamente en el navegador.';
     return;
@@ -16,7 +14,6 @@
   var IS_APPLE = IS_IOS || /Macintosh/.test(ua);
   var IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
-  // ---------- Utilidades DOM (nunca innerHTML con datos) ----------
   function el(tag, attrs, children) {
     var n = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {
@@ -38,11 +35,10 @@
   }
   function fmtLL(lat, lon, d) { return lat.toFixed(d || 5) + ', ' + lon.toFixed(d || 5); }
 
-  // ---------- Estado ----------
   var index = null, borders = null, C = null;
-  var provData = {};      // provincias cargadas
-  var provState = {};     // code -> 'ok' | 'loading' | 'error'
-  var selected = [];      // provincias elegidas por el usuario
+  var provData = {};
+  var provState = {};
+  var selected = [];
   var provByCode = {};
 
   function saveSelected() { S.writeJSON('provs', selected); }
@@ -52,22 +48,18 @@
     return v.filter(function (c, i) { return typeof c === 'string' && provByCode[c] && v.indexOf(c) === i; });
   }
 
-  // ---------- PRO (marco preparado; apagado hasta que estén las compras de Google Play) ----------
-  // Con PRE.enforced = false y sin modo de pruebas, la app se comporta como siempre: nada bloqueado y sin botón «Capas».
-  // El modo de pruebas (siete toques en la versión, en Configuración) activa el marco para poder probar lo gratis y lo
-  // PRO. Cuando haya compras reales, simPremium se sustituye por el estado de la suscripción y se quita el modo de pruebas.
   var PRE = CFG.premium;
-  var TESTERS = PRE.testers === true; // versión para probadores: casilla visible para probar PRO
-  var DEV_TAP = PRE.devTap === true;   // los siete toques solo funcionan en compilaciones de prueba (devTap en config.js)
+  var TESTERS = PRE.testers === true;
+  var DEV_TAP = PRE.devTap === true;
   var devMode = TESTERS || (DEV_TAP && S.readJSON('dev', false) === true);
-  var simPremium = devMode && S.readJSON('prem', false) === true;   // sin modo de pruebas, «prem» en localStorage no cuenta
+  var simPremium = devMode && S.readJSON('prem', false) === true;
   function framework() { return !!(PRE.enforced || devMode); }
-  // Licencia firmada (Stripe / APK / web): se comprueba aquí, sin conexión, con la clave pública de config.js. Ver docs/premium/COBROS-Y-LICENCIAS.md.
-  var licInfo = null; // resultado de KMLic.verify cuando hay una licencia válida
-  // Fecha de referencia: la mayor entre el reloj y la mayor fecha vista antes (atrasar el reloj del móvil no revive una licencia caducada)
+
+  var licInfo = null;
+
   function licNow() {
     var now = Math.floor(Date.now() / 1000), seen = +S.readJSON('lict', 0) || 0;
-    if (seen > now + 400 * 86400) seen = now;   // valor guardado absurdo: se ignora
+    if (seen > now + 400 * 86400) seen = now;
     if (now > seen) S.writeJSON('lict', now);
     return Math.max(now, seen);
   }
@@ -111,19 +103,18 @@
     reloj: 'Revisa la fecha y la hora del móvil.',
     sinclave: 'La app todavía no puede comprobar licencias.'
   };
-  // Activa una licencia pegada o recibida por enlace. Devuelve true si es válida; si no, enseña el motivo (salvo en modo silencioso).
+
   function licActivate(text, quiet) {
     var rev = S.readJSON('licrev', []);
     var r = window.KMLic ? window.KMLic.verify(text, PRE.licenciaPublica, licNow(), Array.isArray(rev) ? rev : []) : { ok: false, reason: 'sinclave' };
-    // B2: una licencia que llega por enlace no sustituye a otra válida que dure más (evita que una web o app ajena la cambie)
+
     if (r.ok && licInfo && r.id !== licInfo.id && r.exp <= licInfo.exp) { if (!quiet) toast('Ya tienes una licencia activa que dura más'); return false; }
     if (r.ok) { S.writeJSON('lic', r.token); licCheck(); premiumChanged(); renderPremium(); toast('Licencia activada'); return true; }
     if (!quiet) { $('licMsg').hidden = false; $('licMsg').textContent = LIC_MSG[r.reason] || LIC_MSG.formato; }
     return false;
   }
   $('licGo').addEventListener('click', function () { licActivate($('licText').value, false); if (licInfo) $('licText').value = ''; });
-  // Con conexión y cada pocos días: se baja la lista de licencias canceladas y se renueva la licencia si la suscripción sigue activa.
-  // Sin licenciaApi (hoy) no hace nada. Los errores de red se ignoran: la licencia sigue valiendo hasta su caducidad.
+
   function licRefresh() {
     if (!PRE.licenciaApi || !window.fetch || !S.readJSON('lic', '')) return;
     if (Date.now() - (S.readJSON('licchk', 0) || 0) < 3 * 86400000) return;
@@ -137,7 +128,7 @@
       });
     }).then(function () { S.writeJSON('licchk', Date.now()); })['catch'](function () {});
   }
-  // Enlace de activación: sospk.app/#licencia=SOSPK1.… (lo ofrece la página de gracias tras pagar)
+
   setTimeout(function () {
     var m = /[#&]licencia=([^&]+)/.exec(location.hash || '');
     if (m && PRE.licenciaPublica) {
@@ -145,8 +136,7 @@
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
       if (!ok) toast('La licencia del enlace no es válida');
     }
-    // App de Android: enlace verificado https://sospk.app/activar#licencia=… (App Link: Android solo lo abre con esta app, firmada por nosotros)
-    // y, por compatibilidad, el antiguo sospk://licencia/<licencia>
+
     var capApp = IS_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if (capApp && PRE.licenciaPublica) {
       var deep = function (u) {
@@ -161,19 +151,19 @@
   $('premiumGo').addEventListener('click', function () {
     if (licInfo && !devMode) { toast('Ya eres PRO: quedan ' + licInfo.daysLeft + ' días de licencia'); return; }
     if (devMode) { simPremium = !simPremium; S.writeJSON('prem', simPremium); premiumChanged(); renderPremium(); toast(simPremium ? 'PRO de prueba activado' : 'PRO de prueba desactivado'); return; }
-    // En la web (no en la app instalada) el pago va por Stripe: sospk.app/api/checkout.php. En la app de Play irá Google Play Billing.
+
     if (PRE.checkoutUrl && !IS_NATIVE) { openLink(PRE.checkoutUrl); return; }
     toast('La suscripción estará disponible en Google Play');
   });
   $('testPrem').addEventListener('change', function () { simPremium = $('testPrem').checked; S.writeJSON('prem', simPremium); premiumChanged(); renderPremium(); toast(simPremium ? 'PRO de prueba activado' : 'PRO de prueba desactivado'); });
   $('whatGo').addEventListener('click', function () { $('settings').hidden = true; showPremium(''); });
   $('premiumClose').addEventListener('click', function () { $('premiumPanel').hidden = true; });
-  // Al cambiar de plan se vuelve a pintar lo que depende de él
+
   function premiumChanged() {
     applyPremiumUi();
     renderSettingsList();
     renderFavMarkers();
-    if (!$('favEdit').hidden && editing) editFav(editing); // el editor de favoritos abierto muestra lo nuevo
+    if (!$('favEdit').hidden && editing) editFav(editing);
     if (isPremium()) selected.forEach(function (c) { if (provData[c]) loadProvincePlaces(c); });
     renderZonas(); applyLayers(); renderLayers();
     if (document.activeElement === roadInput) renderSuggest();
@@ -196,35 +186,35 @@
     $('testRow').hidden = !TESTERS;
     $('testPrem').checked = simPremium;
     if (!fw) $('layersPop').hidden = true;
-    if (typeof applyPos === 'function' && DESK) applyPos();   // cambian los botones visibles: se recoloca todo
+    if (typeof applyPos === 'function' && DESK) applyPos();
   }
-  // Al final de cada desplegable de Configuración, un botón para replegarlo sin volver arriba
+
   Array.prototype.forEach.call(document.querySelectorAll('#settings details.sec'), function (d) {
     d.appendChild(el('button', { type: 'button', class: 'sec-up', 'aria-label': 'Replegar', title: 'Replegar', onclick: function () { d.open = false; d.querySelector('summary').scrollIntoView({ block: 'nearest' }); } }));
-    // Solo un desplegable abierto a la vez: al abrir uno se pliegan los demás y el abierto queda a la vista
+
     d.addEventListener('toggle', function () {
       if (!d.open) return;
       Array.prototype.forEach.call(d.parentNode.children, function (o) { if (o !== d && o.tagName === 'DETAILS' && o.open) o.open = false; });
       var s = d.querySelector('summary'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'start' });
     });
   });
-  // Solo una caja grande abierta a la vez (Configuración, Capas, Favoritos): al abrir una se cierran las otras
+
   function closeBigPanels(keep) {
     ['settings', 'layersPop', 'favPanel'].forEach(function (id) { if (id !== keep && $(id)) $(id).hidden = true; });
   }
-  // Lo que solo existe en la app Android no se muestra en la web
+
   if (!IS_NATIVE) Array.prototype.forEach.call(document.querySelectorAll('.app-only'), function (n) { n.hidden = true; });
-  // Icono de información: solo en la web de sospk.app (abre la presentación, el soporte y los textos legales en otra pestaña)
+
   (function () {
     var btn = $('btnInfo'); if (!btn) return;
     var site = /(^|.)sospk.app$/.test(location.hostname);
-    btn.hidden = false;   // visible en la web, en la PWA y en la app
+    btn.hidden = false;
     btn.addEventListener('click', function () {
       if (IS_NATIVE) { if (navigator.onLine === false) { toast('Necesitas conexión para abrir la información'); return; } openLink('https://sospk.app/info/'); return; }
       window.open(site ? '/info/' : 'https://sospk.app/info/', '_blank', 'noopener');
     });
   })();
-  // Información y ayuda en la web de SOSpk, también desde la app instalada (Configuración › Créditos). Solo con CFG.infoUrl rellena
+
   (function () {
     var b = $('infoOpen'); if (!b) return;
     var url = (typeof CFG.infoUrl === 'string' && /^https:\/\//.test(CFG.infoUrl)) ? CFG.infoUrl : 'https://sospk.app/info/';
@@ -234,7 +224,7 @@
       if (IS_NATIVE) openLink(url); else window.open(url, '_blank', 'noopener');
     });
   })();
-  // Gestionar la suscripción (cancelar, facturas, tarjeta): enlace al portal del cliente. Solo con CFG.premium.portalUrl rellena (https)
+
   (function () {
     var b = $('manageSub'), u = CFG.premium && CFG.premium.portalUrl; if (!b) return;
     b.hidden = !(typeof u === 'string' && /^https:\/\//.test(u));
@@ -243,7 +233,7 @@
       openLink(u);
     });
   })();
-  // Los iconos Sectores y Tracks abren, en la ventana central, solo ese apartado (con su «+ Nuevo sector» / «Importar tracks»)
+
   function openSection(id, title) {
     var s = $('settings');
     closeBigPanels('settings');
@@ -267,7 +257,7 @@
   $('layersClose').addEventListener('click', function () { $('layersPop').hidden = true; });
   if ($('planBtn')) $('planBtn').addEventListener('click', function () { $('settings').hidden = true; showPremium(''); });
   $('devOff').addEventListener('click', function () { devMode = false; S.writeJSON('dev', false); simPremium = false; S.writeJSON('prem', false); premiumChanged(); toast('Modo de pruebas desactivado'); });
-  // Siete toques seguidos en la versión: modo de pruebas
+
   (function () {
     var taps = 0, timer = null;
     $('appVersion').addEventListener('click', function () {
@@ -278,13 +268,12 @@
     });
   })();
 
-  // ---------- Mapa ----------
   var map = L.map('map', { zoomControl: false, minZoom: 5, maxZoom: 19, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 90,
     maxBounds: [[25, -22], [46, 8]] });
-  map.attributionControl.setPrefix(false); // sin la bandera ni «Leaflet»; se mantiene la atribución de los datos
+  map.attributionControl.setPrefix(false);
   var WMTS = 'https://www.ign.es/wmts/{svc}?service=WMTS&request=GetTile&version=1.0.0&layer={layer}&style=default&tilematrixset=GoogleMapsCompatible&format={fmt}&tilematrix={z}&tilerow={y}&tilecol={x}';
   var ATTR = '© <a href="https://www.ign.es" target="_blank" rel="noopener noreferrer">IGN</a> · PK: IGN, CartoCiudad · trazado © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OSM</a>';
-  // Teselas: primero las guardadas en el móvil (mapas sin conexión); si no están, internet
+
   var TILE_CACHE = 'kmes-tiles', hasTileCache = typeof caches !== 'undefined';
   var tilesAny = (function () { var m = S.readJSON('mapas', null); return !!m && typeof m === 'object' && Object.keys(m).length > 0; })();
   function tileBlobUrl(url) {
@@ -292,7 +281,7 @@
     return caches.open(TILE_CACHE).then(function (c) { return c.match(url); }).then(function (r) { return r ? r.blob() : null; })
       .then(function (b) { return b ? URL.createObjectURL(b) : null; }).catch(function () { return null; });
   }
-  // Recorta y amplía la parte que corresponde de una tesela guardada de un nivel inferior (hasta 4 niveles: ×16)
+
   function cropTile(blob, d, ox, oy) {
     return new Promise(function (res) {
       var img = new Image(), u = URL.createObjectURL(blob);
@@ -357,22 +346,17 @@
     $('btnLayer').classList.toggle('on', satellite);
   }
   applyLayer();
-  L.control.zoom({ position: 'topright' }).addTo(map); // en pantalla estrecha (móvil en vertical) la oculta el CSS; así reaparece al girar
+  L.control.zoom({ position: 'topright' }).addTo(map);
   map.setView([40.2, -3.7], 6, { animate: false });
 
-  // La tarjeta (buscador + ficha) puede estar arriba o, en el móvil, movida abajo: el mapa útil es el espacio libre
   function lowCard() { return !window.matchMedia('(min-width: 760px)').matches && document.querySelector('.top').getBoundingClientRect().top > window.innerHeight / 2; }
   function topOffset() { return lowCard() ? 0 : document.querySelector('.top').getBoundingClientRect().bottom; }
-  // Altura real de la cabecera (cambia con la línea de tramos, sugerencias o avisos): coloca avisos, paneles y zoom
-  // Bandas de seguridad (botones del sistema del móvil, muesca de la cámara): nada se coloca debajo
+
   var insetProbe = document.createElement('div');
   insetProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
   document.body.appendChild(insetProbe);
   function sideInsets() { var cs = getComputedStyle(insetProbe); return { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 }; }
-  // Colocación de lo que flota en la banda derecha: la columna de botones del mapa, el zoom (con los avisos) y la caja, que se puede llevar allí.
-  // Nada se pisa: la caja deja huecos verticales libres; la columna ocupa el hueco de más abajo que le cabe (si no cabe a lo alto, se parte en dos o más
-  // columnas) y el zoom el de más arriba (si comparte hueco con la columna y no caben apilados, va a su izquierda).
-  // Pone las variables CSS --ctrl-b (a qué altura queda la columna), --ctrl-h y --ctrl-w (si se parte en varias), --zoom-dy, --zoom-r y --chips-top-d.
+
   function blocks() {
     var st = document.documentElement.style, W = window.innerWidth, H = window.innerHeight, si = sideInsets(), desk = window.matchMedia('(min-width: 760px)').matches;
     var node = document.querySelector('.top'), r = node.getBoundingClientRect(), ctrls = document.querySelector('.map-ctrls');
@@ -381,13 +365,13 @@
     var small = !!ctrls.closest('.fs-s'), baseB = si.b + (small ? 6 : 18), bot = H - baseB, top0 = si.t + 4;
     var zel = document.querySelector('.leaflet-control-zoom'), zc = document.querySelector('.leaflet-top.leaflet-right');
     var zoomOn = desk && !!zel, zH = (zel && zel.offsetHeight) || 64, zW = (zel && zel.offsetWidth) || 30;
-    // Borde de arriba del contenedor del zoom (sin su margen, que es lo que se ajusta)
+
     var zt = (zc && zel) ? zel.getBoundingClientRect().top - (parseFloat(getComputedStyle(zel).marginTop) || 0) : 4;
     var ch = document.querySelector('.chips'), chH = ch ? ch.offsetHeight : 0;
     var best = null;
     for (var k = 1; k <= n && !best; k++) {
       var rows = Math.ceil(n / k), colH = rows * s + (rows - 1) * g, colW = k * s + (k - 1) * g, bandLeft = W - si.r - 4 - colW - 6;
-      var inBand = r.right > bandLeft;                                // ¿la caja llega a la franja de la derecha? (en el móvil en vertical ocupa todo el ancho)
+      var inBand = r.right > bandLeft;
       var gaps = [], a0 = top0, a1 = bot;
       if (!inBand) gaps.push([a0, a1]);
       else { if (r.top - 8 - a0 > 0) gaps.push([a0, Math.min(a1, r.top - 8)]); if (a1 - (r.bottom + 8) > 0) gaps.push([Math.max(a0, r.bottom + 8), a1]); }
@@ -399,7 +383,7 @@
         if (zg !== cg) { if (zg[1] - zTop >= zH) cand.zoomTop = zTop; }
         else if (cg[1] - colH - zTop >= zH + 8) cand.zoomTop = zTop;
         if (cand.zoomTop == null) {
-          // A su izquierda: solo si la caja no estorba (en su franja vertical, la caja queda a la izquierda del zoom)
+
           var zl = bandLeft - 8 - zW, zr = zl + zW;
           if (!(r.right > zl - 4 && r.left < zr + 4 && r.bottom + 4 > zTop && r.top - 4 < zTop + zH)) { cand.zoomTop = zTop; cand.beside = true; }
         }
@@ -414,48 +398,43 @@
       set('--zoom-dy', best.zoomTop - zt);
       set('--zoom-r', best.beside ? si.r + best.colW + 8 : null);
       var ct = best.zoomTop - 6;
-      // Los avisos van a la izquierda del zoom; si la caja (fuera de la banda) les llega, bajan por debajo de ella
+
       var chR = ch ? ch.getBoundingClientRect() : null;
       if (chR && chR.width && r.left < chR.right && r.right > chR.left && r.top < ct + chH + 6 && r.bottom > ct) ct = r.bottom + 6;
       set('--chips-top-d', Math.abs(ct - 8) < 1 ? null : ct);
     } else { set('--zoom-dy', null); set('--zoom-r', null); set('--chips-top-d', null); }
-    return Math.round(H - best.colBottom);                           // distancia de la columna al borde de abajo
+    return Math.round(H - best.colBottom);
   }
   function syncTop() { var st = document.documentElement.style; st.setProperty('--top-h', Math.round(topOffset()) + 'px'); var lift = blocks(), si = sideInsets(), base = si.b + (document.querySelector('.map-ctrls').closest('.fs-s') ? 6 : 18); if (lift && Math.abs(lift - base) > 0.5) st.setProperty('--ctrl-b', lift + 'px'); else st.removeProperty('--ctrl-b');
     st.setProperty('--chips-top', lowCard() ? 'calc(var(--safe-t) + 6px)' : Math.round(topOffset()) + 6 + 'px'); }
   if (window.ResizeObserver) new ResizeObserver(function () { applyPos(); }).observe(document.querySelector('.top'));
   syncTop();
   function bottomOffset() { return lowCard() ? window.innerHeight - document.querySelector('.top').getBoundingClientRect().top : 0; }
-  // En tablet y PC los paneles flotan a la izquierda, uno debajo del otro: el mapa útil queda a su derecha
+
   var DESK = window.matchMedia('(min-width: 760px)');
   function panelRight() {
     if (!DESK.matches) return 0;
     var r = document.querySelector('.top').getBoundingClientRect();
-    return r.left + r.width / 2 < window.innerWidth / 2 ? r.right : 0; // si se ha llevado a la derecha, no se compensa
+    return r.left + r.width / 2 < window.innerWidth / 2 ? r.right : 0;
   }
 
-  // ---------- Tarjeta flotante: una sola caja (buscador + ficha) que se mueve ----------
-  // Se mueve manteniendo pulsada una parte negra de la caja y arrastrando (ratón: pulsar y arrastrar; táctil: mantener
-  // medio segundo). En el móvil en vertical queda fija arriba; en el móvil en horizontal sube hasta el borde de la pantalla
-  // (su banda vacía llega al marco superior) y baja; en tablet y PC se coloca donde quieras. Recuerda su sitio.
-  // Doble clic en una parte negra: vuelve a su sitio.
   var PORT = window.matchMedia('(orientation: portrait)');
   function fixedTop() { return !window.matchMedia('(min-width: 760px)').matches && PORT.matches; }
-  // Móvil apaisado (pantalla baja en horizontal): la caja se queda a la izquierda y solo sube y baja; los iconos y los datos de la derecha no se mueven
+
   function isLand() { return window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches; }
   var pos = S.readJSON('card', {});
   if (!pos || typeof pos !== 'object') pos = {};
   function validPos(p) { return Array.isArray(p) && p.length === 2 && isFinite(p[0]) && isFinite(p[1]); }
   function clampX(x, n) { var si = sideInsets(); return Math.round(Math.max(si.l, Math.min(window.innerWidth - si.r - (n.offsetWidth || 400), x))); }
-  // Alto de la caja sin las bandas de seguridad (barra de estado arriba / botones del móvil abajo)
+
   function baseH(n) { var cs = getComputedStyle(n); return (n.offsetHeight || 60) - (n.classList.contains('atbottom') ? parseFloat(cs.paddingBottom) || 0 : 0); }
-  // Arriba llega hasta el borde de la pantalla (0): la banda vacía de la caja queda bajo la barra de estado del móvil
+
   function clampY(y, n) { var bb = DESK.matches ? sideInsets().b : 0; return Math.round(Math.max(0, Math.min(window.innerHeight - baseH(n) - bb, y))); }
   function applyPos() {
     var land = isLand(), top = document.querySelector('.top'), p = (DESK.matches && !land) ? pos.d : pos.m;
     if (DESK.matches && !land && validPos(p)) { top.style.left = clampX(p[0], top) + 'px'; top.style.top = clampY(p[1], top) + 'px'; }
     else if ((!DESK.matches || land) && !fixedTop() && typeof p === 'number' && isFinite(p)) {
-      // Movida del sitio de origen: sin banda arriba; pegada abajo, con banda abajo para no pisar los botones del móvil
+
       var y = clampY(p, top), fl = y > 0;
       top.classList.toggle('float', fl);
       top.classList.toggle('atbottom', fl && y + baseH(top) >= window.innerHeight - 24);
@@ -469,7 +448,7 @@
   (function () {
     var node = document.querySelector('.top'), start = null, timer = null, active = false, armed = false;
     var SKIP = 'button, input, a, select, textarea, label, .chip, .nl';
-    function ok(e) { return !fixedTop() && !(e.target.closest && e.target.closest(SKIP)); } // en el móvil en vertical no se mueve
+    function ok(e) { return !fixedTop() && !(e.target.closest && e.target.closest(SKIP)); }
     function cancel() { clearTimeout(timer); timer = null; }
     function move(cx, cy) {
       var y = clampY(cy - start[1], node);
@@ -488,7 +467,7 @@
       if (active) { active = false; node.classList.remove('dragging'); S.writeJSON('card', pos); renderMarkers(); }
       armed = false; start = null;
     }
-    // Ratón
+
     node.addEventListener('mousedown', function (e) {
       if (e.button !== 0 || !ok(e)) return;
       var r = node.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
@@ -501,7 +480,7 @@
       document.addEventListener('mousemove', mm);
       document.addEventListener('mouseup', mu);
     });
-    // Táctil: mantener pulsado medio segundo sin mover el dedo y luego arrastrar
+
     node.addEventListener('touchstart', function (e) {
       cancel();
       if (e.touches.length !== 1 || !ok(e)) return;
@@ -544,9 +523,8 @@
     map.setView(map.unproject(pt, z), z, { animate: true });
   }
 
-  // Contorno lima de las provincias cargadas (unidas si son contiguas) y oscurecido exterior
   var outlineLayer = L.layerGroup().addTo(map);
-  var accent = '#C6F400'; // color de la app (Apariencia): contorno de las provincias
+  var accent = '#C6F400';
   function drawOutline() {
     outlineLayer.clearLayers();
     var codes = Object.keys(provData);
@@ -557,8 +535,7 @@
         stroke: false, fillColor: '#0B0B0B', fillOpacity: 0.26, interactive: false,
       }).addTo(outlineLayer);
     }
-    // Límite entre provincias contiguas descargadas: línea fina; el contorno exterior común, grueso
-    // (la misma línea que el contorno, más fina, con su trazo oscuro debajo para que se vea sobre cualquier mapa)
+
     if (o.inner.length) {
       L.polyline(o.inner, { color: '#0B0B0B', weight: 3.5, opacity: 0.45, interactive: false }).addTo(outlineLayer);
       L.polyline(o.inner, { color: accent, weight: 1.5, opacity: 1, interactive: false }).addTo(outlineLayer);
@@ -577,10 +554,6 @@
     return b;
   }
 
-  // ---------- PK sobre el mapa ----------
-  // Se eligen por prioridad y se pintan solo los que caben sin taparse (rejilla de huecos ocupados en pantalla):
-  // carretera elegida > entrada/salida de autovías y nacionales > sus km intermedios > entrada/salida de
-  // autonómicas > sus intermedios > entrada/salida de provinciales/locales > sus intermedios. Al acercar caben más.
   var pkLayer = L.layerGroup().addTo(map);
   var markerCache = {}, mGrid = {}, allMarkers = [], farList = [], byRoadIdx = {}, roadWeight = {};
   var hlRoad = null;
@@ -597,22 +570,22 @@
       var k = Math.floor(m.lat / MCELL) + ':' + Math.floor(m.lon / MCELL);
       (mGrid[k] || (mGrid[k] = [])).push(i);
       (byRoadIdx[m.road] || (byRoadIdx[m.road] = [])).push(i);
-      // De lejos solo pueden salir entradas/salidas y km redondos de autovías y nacionales
+
       if (m.end || ((m.type === 'A' || m.type === 'N') && m.km % 10 === 0)) farList.push(i);
     });
-    // A igual prioridad, antes autovías que nacionales y las carreteras más largas en tus provincias
+
     Object.keys(byRoadIdx).forEach(function (n) {
       var inf = C.roadInfo(n), km = 0;
       if (inf) inf.mine.forEach(function (p) { p.ranges.forEach(function (r) { km += r[1] - r[0]; }); });
       roadWeight[n] = (inf && inf.type === 'A' ? 0 : inf && inf.type === 'N' ? 1 : 2) * 100000 - km;
     });
   }
-  // Cada cuántos km se ven los intermedios según el zoom (0: ninguno)
+
   function stepMain(z) { return z >= 12 ? 1 : z >= 10.5 ? 5 : z >= 9 ? 10 : z >= 8 ? 20 : 50; }
   function stepOther(z) { return z >= 13 ? 1 : z >= 11.5 ? 5 : z >= 10.5 ? 10 : 0; }
   function stepSel(z) { return z >= 12 ? 1 : z >= 10.5 ? 5 : z >= 9 ? 10 : z >= 7.5 ? 20 : 50; }
   function every(km, st) { return st > 0 && km % st === 0; }
-  // Menor = más importante; -1 = no toca a este zoom
+
   function priority(m, z) {
     if (m.road === hlRoad) return m.end || every(m.km, stepSel(z)) ? 0 : -1;
     if (m.type === 'A' || m.type === 'N') return m.end ? 1 : every(m.km, stepMain(z)) ? 2 : -1;
@@ -620,7 +593,7 @@
     return m.end ? (z >= 9.5 ? 5 : -1) : every(m.km, stepOther(z)) ? 6 : -1;
   }
   function roundness(km) { return km % 50 === 0 ? 0 : km % 20 === 0 ? 1 : km % 10 === 0 ? 2 : km % 5 === 0 ? 3 : 4; }
-  // Cartel grande con el nombre solo al principio y al final de autovías, autopistas y nacionales; el resto, solo el km
+
   function bigSign(m) { return m.end && (m.type === 'A' || m.type === 'N'); }
   function labelOf(m) { return bigSign(m) ? m.road + '·' + K.formatKm(m.km) : K.formatKm(m.km); }
   function screenRect(sel) {
@@ -653,10 +626,9 @@
     }
     cand.sort(function (x, y) { return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
 
-    // Antisolape: huecos ocupados en una rejilla de pantalla; la cabecera y la ficha tapan el mapa
     var CPX = 32, occ = {}, want = {}, n = 0;
     var blocked = [screenRect('.top'), screenRect('#sheet'), screenRect('.map-ctrls')].filter(Boolean);
-    (favSpots || []).forEach(function (p) { // las estrellas de favoritos no se tapan
+    (favSpots || []).forEach(function (p) {
       var q = map.latLngToContainerPoint(p);
       blocked.push([q.x - 14, q.y - 14, q.x + 14, q.y + 14]);
     });
@@ -672,14 +644,13 @@
         (occ[x + ':' + y] || (occ[x + ':' + y] = [])).push(r);
       }
     }
-    // Al acercar se pierde de qué carretera es cada número: desde zoom 11 cada carretera visible lleva su nombre en
-    // al menos un PK (el más importante que quepa), cada 10 km desde zoom 12,5 y en todos desde zoom 14.
+
     var named = {};
     function place(m, label, big) {
       var pt = map.latLngToContainerPoint([m.lat, m.lon]);
       var w = label.length * (big ? 7.4 : 6.6) + (m.type === 'R' ? 16 : 10), h = m.type === 'A' ? (big ? 27 : 23) : (big ? 22 : 19);
       var pd = dm(), r = [pt.x - w / 2 - 6 * pd, pt.y - h / 2 - 5 * pd, pt.x + w / 2 + 6 * pd, pt.y + h / 2 + 5 * pd];
-      if (r[0] < 0 || r[2] > size.x || r[1] < 0 || r[3] > size.y) return false; // solo etiquetas enteras
+      if (r[0] < 0 || r[2] > size.x || r[1] < 0 || r[3] > size.y) return false;
       if (blocked.some(function (br) { return overlaps(r, br); }) || !free(r)) return false;
       take(r);
       return true;
@@ -721,7 +692,6 @@
   }
   map.on('moveend', renderMarkers);
 
-  // La carretera marcada se pinta con el color de sus PK (el lima queda solo para los límites de provincia)
   var TYPE_COLOR = { A: '#2F6BFF', N: '#FF4B3E', R: '#17A04A', P: '#F2D600' };
   var roadLine = L.layerGroup().addTo(map);
   function highlightRoad(name) {
@@ -746,7 +716,6 @@
     }).addTo(map);
   }
 
-  // ---------- Carga de provincias ----------
   function rebuild() {
     C = K.create(index, provData);
     infoCacheReset();
@@ -756,7 +725,7 @@
     if (selectedRoad) highlightRoad(selectedRoad); else renderMarkers();
     renderSettingsList();
   }
-  function infoCacheReset() { /* C nuevo => cachés nuevas */ }
+  function infoCacheReset() {   }
 
   function loadProvince(code, quiet) {
     if (provData[code]) return Promise.resolve(true);
@@ -802,9 +771,6 @@
     });
   }
 
-  // ---------- Topónimos: municipios, pueblos y parajes (Nomenclátor Geográfico Básico del IGN) ----------
-  // Los municipios de toda España se cargan al empezar a escribir; los pueblos de cada provincia se descargan con
-  // ella; los parajes son una descarga opcional por provincia (Configuración › Provincias).
   var placesMeta = null, placesMetaP = null, placeLists = {};
   var parajesOn = (function () {
     var v = S.readJSON('parajes', []);
@@ -814,13 +780,13 @@
   function loadPlacesMeta() {
     if (placesMetaP) return placesMetaP;
     var local = S.loadJSON('data/lugares.json').then(metaOk, function () { return null; });
-    // APK: la web puede tener topónimos más nuevos que los incluidos en la app
+
     var remote = IS_NATIVE ? S.loadJSON(CFG.remoteBase + 'data/lugares.json').then(metaOk, function () { return null; }) : Promise.resolve(null);
     placesMetaP = Promise.all([local, remote]).then(function (r) {
       placesMeta = r[1] && (!r[0] || r[1].v > r[0].v) ? r[1] : r[0];
       return placesMeta;
     });
-    placesMetaP.then(function (m) { if (!m) placesMetaP = null; }); // sin conexión: se reintenta más tarde
+    placesMetaP.then(function (m) { if (!m) placesMetaP = null; });
     return placesMetaP;
   }
   var placePending = {};
@@ -838,12 +804,12 @@
     p.then(function () { delete placePending[id]; }, function () { delete placePending[id]; });
     return p;
   }
-  // Pueblos de las provincias elegidas y sus parajes (si se pidieron); sin aviso si falla (no es imprescindible)
+
   function loadProvincePlaces(code) {
-    if (!isPremium()) return Promise.resolve(); // municipios, pueblos y parajes son PRO: en gratis ni se descargan
+    if (!isPremium()) return Promise.resolve();
     var jobs = [loadPlaces('lugares', code).catch(function () { return null; })];
     if (parajesOn.indexOf(code) >= 0) jobs.push(loadPlaces('parajes', code).catch(function () { return null; }));
-    else if (autoPkgOn()) jobs.push(autoPackage(code)); // con PRO, la provincia trae todo: municipios, parajes y cámaras
+    else if (autoPkgOn()) jobs.push(autoPackage(code));
     return Promise.all(jobs).then(function () { if (document.activeElement === roadInput) renderSuggest(); });
   }
   function dropProvincePlaces(code) {
@@ -859,8 +825,8 @@
     S.writeJSON('parajes', parajesOn);
     if (typeof syncPackage === 'function') { syncPackage(); renderCams(); loadAvisos(false); }
   }
-  var parajesState = {}; // code -> 'loading' | 'error'
-  // Con el marco PRO el «paquete» de una provincia (parajes + cámaras) se baja solo con ella; en Opciones se puede apagar
+  var parajesState = {};
+
   var pkgAuto = S.readJSON('pkgauto', true) !== false;
   function autoPkgOn() { return framework() && isPremium() && pkgAuto; }
   function pkgSize(code) {
@@ -907,13 +873,13 @@
       renderSettingsList();
     });
   }
-  // Sugerencias solo de las provincias descargadas (los municipios de fuera solo se usan para avisar)
+
   function placeHits(q) {
     if (!isPremium()) return [];
     var lists = Object.keys(placeLists).map(function (k) {
       return k === 'municipios:' ? placeLists[k].filter(function (e) { return provData[e.prov]; }) : placeLists[k];
     });
-    // Nombres repetidos (varios «Camino de…»): como mucho dos de cada tipo
+
     var seenN = {};
     return K.searchPlaces(lists, q, 40).filter(function (p) {
       var k = p.n + '|' + p.t;
@@ -921,7 +887,7 @@
       return seenN[k] <= 2;
     }).slice(0, 8);
   }
-  // Nombre completo de un municipio de una provincia no descargada: se avisa y se ofrece descargarla (como con los PK)
+
   function outsidePlace(q) {
     var k = K.key(q);
     if (k.length < 3 || !placeLists['municipios:'] || placeHits(q).some(function (p) { return K.key(p.n) === k; })) return null;
@@ -956,14 +922,13 @@
     showCoord(p.lat, p.lon, p.rank === 0 ? joinDot(['Municipio', placeSub(p)]) : placeSub(p) || p.t, false, p.n);
   }
 
-  // ---------- Buscador ----------
   var roadInput = $('road'), kmInput = $('km'), suggestBox = $('suggest'), info = $('info'), dirBtn = $('dirBtn');
   var selectedRoad = null, dir = 0;
 
   function setInfo(nodes, isErr) {
     clear(info);
     if (!nodes) { info.hidden = true; return; }
-    // El texto va junto en un bloque; los botones de descarga, aparte
+
     var msg = null;
     (Array.isArray(nodes) ? nodes : [nodes]).forEach(function (n) {
       if (n == null) return;
@@ -975,7 +940,7 @@
     info.hidden = false;
   }
   function rangeText(rs) { return rs.map(function (r) { return r[0] === r[1] ? String(r[0]) : r[0] + '–' + r[1]; }).join(', '); }
-  // Solo los tramos de las provincias descargadas (de las demás solo se avisa al buscar un km concreto)
+
   function roadInfoLine(name) {
     var inf = C.roadInfo(name);
     if (!inf) return null;
@@ -1007,13 +972,13 @@
     if (!C || looksLikeCoords(val)) { suggestBox.hidden = true; return; }
     var list = C.suggest(val, 20);
     if (selectedRoad && C.resolveRoad(val) === selectedRoad) list = list.filter(function (n) { return n !== selectedRoad; }).slice(0, 8);
-    // Municipios, pueblos y parajes en la misma casilla: con letras solas van primero; con números, las carreteras
+
     var allowed = isPremium();
     var places = allowed && /[A-Za-zÀ-ÿ]{2}/.test(val) && !selectedRoad ? placeHits(val) : [];
-    if (allowed && /[A-Za-zÀ-ÿ]{2}/.test(val) && !placeLists['municipios:']) loadPlaces('municipios').then(function () { roadInput.dispatchEvent(new Event('input')); }, function () { /* sin conexión */ });
+    if (allowed && /[A-Za-zÀ-ÿ]{2}/.test(val) && !placeLists['municipios:']) loadPlaces('municipios').then(function () { roadInput.dispatchEvent(new Event('input')); }, function () {   });
     var chips = list.map(chip), pchips = places.map(placeChip);
     (/\d/.test(val) ? chips.concat(pchips) : pchips.concat(chips)).forEach(function (n) { suggestBox.appendChild(n); });
-    // En gratis, una sola sugerencia con candado cuando no hay carreteras que coincidan
+
     if (!allowed && !selectedRoad && !list.length && /[A-Za-zÀ-ÿ]{3}/.test(val)) {
       suggestBox.appendChild(el('button', { type: 'button', class: 'chip lockchip', role: 'option', onclick: function () { showPremium('Buscar municipios, pueblos y parajes es una función PRO.'); } }, [
         el('span', { class: 'pin', text: '🔒' }), el('span', { text: 'Municipios y parajes' }), el('small', { text: 'PRO' }),
@@ -1056,8 +1021,7 @@
     else if (out) warnOutside(out);
     else setInfo(null);
   });
-  // Nombres largos (municipios, parajes): la letra de la casilla se reduce poco a poco hasta 14 px; a partir de ahí el
-  // texto se desplaza como siempre. En iPhone, mientras se escribe, nunca baja de 16 px (por debajo, Safari hace zoom).
+
   var fitCtx = document.createElement('canvas').getContext('2d');
   function fitRoad() {
     var cs = getComputedStyle(roadInput), text = roadInput.value.toUpperCase();
@@ -1070,7 +1034,7 @@
     }
     roadInput.style.fontSize = size === max ? '' : size + 'px';
   }
-  // También cuando la app cambia el texto (al elegir un lugar, un favorito, un PK del mapa…)
+
   (function () {
     var desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
     if (!desc || !desc.set) return;
@@ -1079,7 +1043,7 @@
       set: function (v) { desc.set.call(this, v); fitRoad(); } });
   })();
   roadInput.addEventListener('input', fitRoad);
-  // Antes de que el iPhone decida si hace zoom al tocar la casilla
+
   roadInput.addEventListener('pointerdown', function () { if (IS_IOS && parseFloat(roadInput.style.fontSize) < 16) roadInput.style.fontSize = '16px'; });
   roadInput.addEventListener('blur', function () { setTimeout(fitRoad, 0); });
   window.addEventListener('resize', fitRoad);
@@ -1119,7 +1083,7 @@
     var raw = roadInput.value.trim();
     var q = C.parseQuery(raw);
     var road = selectedRoad || q.road;
-    // ¿Coordenadas o enlace?
+
     if (!road) {
       var co = KC.parse(raw);
       if (co) { searchCoords(co); return; }
@@ -1171,8 +1135,6 @@
     showCoord(co.lat, co.lon, co.format);
   }
 
-  // Enlaces cortos de Google (maps.app.goo.gl): no llevan coordenadas. En la app Android se resuelven
-  // con una petición nativa solo a ese dominio; en la web se pide el enlace completo.
   function resolveShortLink(url) {
     var http = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
     if (!IS_NATIVE || !http || !/^https:\/\/maps\.app\.goo\.gl\/[A-Za-z0-9_-]{4,40}$/.test(url)) {
@@ -1183,14 +1145,13 @@
     http.get({ url: url, responseType: 'text', connectTimeout: 8000, readTimeout: 8000 }).then(function (r) {
       var finalUrl = String(r && r.url || '');
       var host = '';
-      try { host = new URL(finalUrl).hostname; } catch (e) { /* */ }
+      try { host = new URL(finalUrl).hostname; } catch (e) {   }
       var co = /(^|\.)google\.[a-z.]+$|(^|\.)goo\.gl$/.test(host) ? KC.parse(finalUrl) : null;
       if (co && !co.short) showCoord(co.lat, co.lon, 'Google Maps');
       else setInfo('No he podido leer las coordenadas de ese enlace. Copia las coordenadas y pégalas aquí.', true);
     }).catch(function () { setInfo('Sin conexión para leer el enlace corto. Pega las coordenadas directamente.', true); });
   }
 
-  // ---------- Ficha de resultado ----------
   var current = null, alternatives = [], altIdx = 0;
 
   function navLinks(lat, lon) {
@@ -1224,33 +1185,31 @@
     if (fromMap) kmInput.value = K.formatKm(list[0].km);
     renderResult();
     addRecent(current);
-    // El mismo km en varios sitios: se ven todos en el mapa (con su número) para elegir el que se busca
+
     if (list.length > 1 && !fromMap) {
       fitBounds(L.latLngBounds(list.map(function (a) { return [a.lat, a.lon]; })).pad(0.3));
       toast('Este km aparece en ' + list.length + ' sitios: pulsa en el mapa el que buscas', 4000);
     }
   }
 
-  // Un punto (pulsado en el mapa, coordenadas, favorito o mi ubicación): sus 3 PK más cercanos van en la misma ficha
   function coordResult(lat, lon, format, isMe, acc) {
     return { coord: true, me: !!isMe, lat: lat, lon: lon, format: format, acc: acc, near: C ? C.nearest(lat, lon, 3000, 3) : [] };
   }
-  // place: nombre del municipio, pueblo, paraje o favorito (se muestra en grande en lugar de las coordenadas)
+
   function showCoord(lat, lon, format, fromTap, place) {
     alternatives = [coordResult(lat, lon, format)]; altIdx = 0;
     if (place) alternatives[0].place = place;
     if (!fromTap) setInfo(null);
     renderResult(fromTap);
-    if (!fromTap) addRecent(current); // al pulsar el mapa no se llena «Recientes» ni se mueve el mapa
+    if (!fromTap) addRecent(current);
   }
-  // Tras descargar la provincia del punto, se recalculan sus PK cercanos
+
   function refreshCoord() {
     if (!current || !current.coord) return;
     current.near = C.nearest(current.lat, current.lon, 3000, 3);
     renderResult(true);
   }
 
-  // Distancia en línea recta y rumbo desde mi última posición (si es de hace menos de 10 minutos)
   var me = null, locked = false, lockedAt = 0;
   function fromMe(lat, lon) {
     if (!me || Date.now() - me.t > 600000) return '';
@@ -1272,7 +1231,7 @@
     box.hidden = msg.hidden = true;
     if (!r.coord) return;
     var list = r.me && r.near.length ? r.near.slice(1) : r.near, seenR = {}, two = [];
-    list.forEach(function (n) { if (!seenR[n.road] && two.length < 2) { seenR[n.road] = 1; two.push(n); } }); // solo dos carreteras distintas
+    list.forEach(function (n) { if (!seenR[n.road] && two.length < 2) { seenR[n.road] = 1; two.push(n); } });
     if (r.me && r.near.length) box.appendChild(el('div', { class: 'nl-ll', text: '📍 ' + fmtLL(r.lat, r.lon) }));
     two.forEach(function (n) {
       box.appendChild(el('button', { type: 'button', class: 'nl', title: 'Ver este PK', onclick: function () { openNear(n); } }, [
@@ -1303,7 +1262,7 @@
     $('resLock').setAttribute('aria-pressed', bigMe && locked ? 'true' : 'false');
     $('sheet').classList.toggle('locked', bigMe && locked);
     if (bigMe) {
-      // Mi ubicación: el PK más cercano en grande (con «Bloquear» queda fijo para dar el aviso circulando)
+
       rr.textContent = n0.road;
       rr.className = 'res-road ty-' + C.typeOf(n0.road);
       km.appendChild(document.createTextNode('km ' + K.formatKm(round1(n0.km))));
@@ -1347,7 +1306,7 @@
     if (!keepView) focusPoint(r.lat, r.lon, Math.max(map.getZoom(), 16));
     if (!r.me) try {
       history.replaceState(null, '', '#' + (r.coord ? '@' + r.lat.toFixed(6) + ',' + r.lon.toFixed(6) : encodeURIComponent(r.road) + '/' + r.km + (r.dir ? '/' + r.dir : '')));
-    } catch (e) { /* */ }
+    } catch (e) {   }
   }
   $('altBtn').addEventListener('click', function () { altIdx = (altIdx + 1) % alternatives.length; renderResult(); });
 
@@ -1368,8 +1327,8 @@
     if (targetMarker) { map.removeLayer(targetMarker); targetMarker = null; }
     altLayer.clearLayers();
     current = null; locked = false;
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* */ }
-    renderMarkers(); // donde estaba la ficha vuelven a caber PK
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {   }
+    renderMarkers();
   }
   $('sheetClose').addEventListener('click', closeSheet);
 
@@ -1390,16 +1349,13 @@
   }
   $('actCopy').addEventListener('click', function () {
     if (!current) return;
-    var text = KC.forMaps(current.lat, current.lon); // se pega tal cual en Google Maps
+    var text = KC.forMaps(current.lat, current.lon);
     copyText(text).then(function () { toast('Coordenadas copiadas: ' + text); }, function () { toast('No se pudo copiar'); });
   });
 
-  // ---------- Favoritos y recientes ----------
-  // Los favoritos pueden llevar nombre (n), color (col) e icono (ic); se guardan solo en este dispositivo
-  // Los 5 primeros son los de la versión básica: lima de la app, rojo, blanco, verde y azul
   var FAV_COLORS = ['#C6F400', '#FF4B3E', '#F2F2F2', '#17A04A', '#2F6BFF', '#FF9F1C', '#F2D600', '#A259FF', '#FF5FA2', '#00C2D1', '#B5651D', '#9AA0A6', '#FFD6A5', '#7CFFB2'];
-  var ACC_COLORS = ['#C6F400', '#FF4B3E', '#FF9F1C', '#F2D600', '#17A04A', '#2F6BFF', '#A259FF', '#F2F2F2']; // colores de la app
-  // La estrella es el icono por defecto; con ella, los 5 primeros son los de la versión básica (bomberos, coche, montaña, casa)
+  var ACC_COLORS = ['#C6F400', '#FF4B3E', '#FF9F1C', '#F2D600', '#17A04A', '#2F6BFF', '#A259FF', '#F2F2F2'];
+
   var FAV_ICONS = [['🚒', 'Bomberos'], ['🚗', 'Coche'], ['⛰️', 'Montaña'], ['🏠', 'Casa'],
     ['🚑', 'Ambulancia'], ['🚓', 'Policía'], ['🚁', 'Helicóptero'], ['🚚', 'Camión'], ['🚜', 'Tractor'], ['🏍️', 'Moto'], ['🚧', 'Obras'], ['⚠️', 'Peligro'],
     ['🔥', 'Fuego'], ['🧯', 'Extintor'], ['💧', 'Fuente'], ['🌲', 'Bosque'], ['🏕️', 'Campamento'], ['🌾', 'Campo'], ['🐾', 'Fauna'], ['🌉', 'Puente'],
@@ -1417,7 +1373,7 @@
     if (x.c === 1) return typeof x.lat === 'number' && typeof x.lon === 'number' && Math.abs(x.lat) <= 90 && Math.abs(x.lon) <= 180;
     return typeof x.road === 'string' && /^[A-Z0-9-]{3,16}$/.test(x.road) && typeof x.km === 'number' && isFinite(x.km) && x.km >= 0 && x.km <= 2000 && (x.dir === 0 || x.dir === 1 || x.dir === -1);
   }
-  // Solo se conservan campos conocidos con valores permitidos (lo guardado podría estar manipulado)
+
   function cleanItem(x) {
     var o = x.c === 1 ? { c: 1, lat: x.lat, lon: x.lon } : { road: x.road, km: x.km, dir: x.dir };
     if (typeof x.n === 'string' && x.n.trim()) o.n = x.n.trim().slice(0, 40);
@@ -1427,14 +1383,14 @@
     if (x.im === 1) o.im = 1;
     return o;
   }
-  // Enlace o texto de un favorito (PRO): si parece un enlace web se abre; si no, se muestra como nota
+
   function favUrl(s) {
     s = String(s || '').trim();
     if (/^www\./i.test(s)) s = 'https://' + s;
     return /^https?:\/\/[^\s]+$/i.test(s) ? s : null;
   }
   function urlHost(u) { var m = /^https?:\/\/([^\/?#]+)/i.exec(u); return m ? m[1].replace(/^www\./i, '') : u; }
-  // Las imágenes de los favoritos se guardan reducidas, solo en este dispositivo (nunca se envían a ningún sitio)
+
   var IMG_CACHE = 'kmes-favimg';
   var hasCaches = typeof caches !== 'undefined';
   function imgKey(key) { return new URL('kmes-favimg/' + encodeURIComponent(key), location.href).href; }
@@ -1451,9 +1407,9 @@
   function delFavImg(key) {
     miniDrop(key);
     if (!hasCaches) return Promise.resolve();
-    return caches.open(IMG_CACHE).then(function (c) { return c.delete(imgKey(key)); }).catch(function () { /* */ });
+    return caches.open(IMG_CACHE).then(function (c) { return c.delete(imgKey(key)); }).catch(function () {   });
   }
-  // Miniatura (hasta 120 px) para los carteles que acompañan a un nombre: se calcula una vez y se guarda en memoria
+
   var miniCache = {}, miniN = 0;
   function miniDrop(key) { if (miniCache[key]) { delete miniCache[key]; miniN--; } }
   function miniImg(key) {
@@ -1476,9 +1432,9 @@
     miniCache[key] = p; miniN++;
     return p;
   }
-  // Las fotos son una función PRO: solo se ven con el plan activo
+
   function picOk() { return framework() && isPremium(); }
-  // Pone la miniatura delante del nombre dentro de un cartel de Leaflet (sin tocar el resto del cartel)
+
   function showMini(box, key, tt) {
     if (box.querySelector('.pic-mini')) return;
     miniImg(key).then(function (d) {
@@ -1493,13 +1449,13 @@
     var im = box.querySelector('.pic-mini');
     if (im) { box.removeChild(im); if (tt && tt.update) tt.update(); }
   }
-  // Cartel con nombre que, si hay foto, la enseña en pequeño al pasar el cursor o al pulsar
+
   function bindPicTip(layer, text, key, has, opts) {
     var box = el('span', { class: 'pic-tip' }, [el('span', { class: 'pic-nm', text: text })]);
     layer.bindTooltip(box, opts);
     if (has && picOk()) layer.on('tooltipopen', function (e) { showMini(box, key, e.tooltip); });
   }
-  // Foto elegida -> JPEG de hasta 900 px
+
   function shrinkImage(file) {
     return new Promise(function (resolve, reject) {
       if (!file || !/^image\//.test(file.type) || file.size > 25 * 1048576) { reject(new Error('imagen no válida')); return; }
@@ -1567,7 +1523,7 @@
       });
     }
   }
-  // Foto de un sector o de un track: se reduce y se guarda solo en este dispositivo. st.v: undefined = sin cambios, null = quitar, texto = nueva
+
   function picField(box, key, has, premMsg) {
     var prem = isPremium(), st = { v: undefined };
     box.appendChild(el('div', { class: 'fe-t', text: prem ? 'Foto' : '🔒 Foto · PRO' }));
@@ -1610,7 +1566,7 @@
     S.writeJSON('fav', readList('fav').filter(function (x) { return itemKey(x) !== k; }));
     favsChanged();
   }
-  // La estrella guarda el favorito y abre su edición (nombre, color, icono); si ya lo es, abre la edición
+
   function toggleFav(item) {
     var f = favOf(item);
     if (!f) {
@@ -1625,7 +1581,6 @@
   }
   $('resFav').addEventListener('click', function () { if (current) toggleFav(compact(current)); });
 
-  // Editor de favorito
   var editing = null, editingNew = false, editingImg;
   function editFav(x, isNew) {
     if (isNew !== undefined) editingNew = isNew;
@@ -1659,7 +1614,7 @@
       ics.appendChild(b);
     });
     box.appendChild(ics);
-    // Enlace o texto e imagen: PRO
+
     var prem = isPremium();
     box.appendChild(el('div', { class: 'fe-t', text: prem ? 'Texto / enlace URL' : '🔒 Texto / enlace URL · PRO' }));
     var lnk = el('input', { class: 'fe-name' + (prem ? '' : ' lock'), id: 'favLink', type: 'text', maxlength: '300', placeholder: prem ? 'Una nota o un enlace (https://…)' : 'Función PRO', 'aria-label': 'Texto o enlace del favorito', spellcheck: 'false', autocapitalize: 'none' });
@@ -1721,7 +1676,6 @@
     toast('Quitado de favoritos');
   });
 
-  // Favoritos fijos en el mapa (con su icono y color): siempre a la vista como referencia; al pulsarlos se abren
   var favLayer = L.layerGroup().addTo(map), favSpots = [];
   function favPosition(x) {
     if (x.c) return [x.lat, x.lon];
@@ -1742,7 +1696,7 @@
       var p = favPosition(x);
       if (!p) return;
       var pin = favPin(x);
-      pin.removeAttribute('title'); // lo sustituye el cartel con nombre (y foto, si la hay)
+      pin.removeAttribute('title');
       var mk = L.marker(p, { icon: L.divIcon({ className: 'pk-icon', html: pin, iconSize: null }), keyboard: false, zIndexOffset: 2000 });
       bindPicTip(mk, (x.n ? x.n + ' · ' : 'Favorito · ') + itemTitle(x), itemKey(x), !!x.im, { direction: 'top', offset: [0, -16], className: 'pic-tt' });
       mk.on('click', function () { openItem(x); });
@@ -1804,17 +1758,16 @@
     });
   });
 
-  // ---------- Configuración ----------
   var stored = [];
   function fmtSize(b) { return b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
   var pinnedProvs = [];
-  // Una sola línea por provincia: lo que trae el paquete de parajes
+
   function parTxt(code) {
     if (!framework()) return '⛰️ Parajes, cerros, fuentes, ermitas…';
     var n = camCount(code);
     return '⛰️ Parajes · 📷 Cámaras' + (n ? ' (' + n + ')' : '') + ' · 💧 Agua · ⛈️ Meteo · 🔥 Incendios';
   }
-  // Comunidades enteras: se bajan una a una (sin avisos por provincia) y se avisa al final
+
   var commBusy = {}, commAsk = {};
   function communityProvs(name) { return index.provs.filter(function (p) { return p.community === name; }); }
   function downloadCommunity(name) {
@@ -1852,10 +1805,9 @@
   function renderSettingsList() {
     if (!index || $('settings').hidden) return;
     var boxM = $('provMine'), boxR = $('provList'), f = K.key($('provFilter').value);
-    var sc = boxR.closest('.set-scroll'), top = sc ? sc.scrollTop : 0; // al marcar una provincia la lista no debe volver arriba
+    var sc = boxR.closest('.set-scroll'), top = sc ? sc.scrollTop : 0;
     clear(boxM); clear(boxR);
-    // Tus provincias, fijas arriba para marcarlas o desmarcarlas sin buscarlas (al desmarcar no se mueven hasta
-    // que se vuelve a abrir la configuración); debajo, el buscador y el resto por comunidades
+
     var mine = index.provs.filter(function (p) { return pinnedProvs.indexOf(p.code) >= 0; });
     var rest = index.provs.filter(function (p) { return pinnedProvs.indexOf(p.code) < 0; });
     var lastComm = null;
@@ -1876,17 +1828,17 @@
       box.appendChild(el('label', { class: 'prov' }, [cb, el('span', { class: 'pn', text: p.name }), el('span', { class: 'ps ' + status[1], text: status[0] })]));
       if (!on) return;
       if (framework()) {
-        // Una sola línea con lo que incluye la provincia; con PRO se baja sola
+
         var inst = parajesOn.indexOf(p.code) >= 0, pst = parajesState[p.code], sz = pkgSize(p.code), tail;
         if (!isPremium()) tail = el('button', { type: 'button', class: 'pp-b pp-lock', text: '🔒 PRO', onclick: function () { showPremium('Los municipios, parajes, cámaras y avisos son PRO.'); } });
         else if (pst === 'loading') tail = el('span', { class: 'pp-s', text: 'Descargando…' });
-        else if (inst) tail = null; // ya incluido: el tamaño total va en la línea de la provincia
+        else if (inst) tail = null;
         else tail = el('button', { type: 'button', class: 'pp-b pp-par' + (pst === 'error' ? ' err' : ''), 'aria-label': 'Descargar el paquete de ' + p.name,
           text: (pst === 'error' ? 'Reintentar ' : 'Descargar ') + fmtSize(sz), onclick: function () { if (pst === 'error') delete parajesState[p.code]; autoPackage(p.code); } });
         box.appendChild(el('div', { class: 'prov-par' + (isPremium() ? '' : ' locked') + (inst && isPremium() ? ' inst' : '') }, [el('span', { class: 'pp-t', text: parTxt(p.code) }), tail]));
         return;
       }
-      // Sin marco PRO (versión pública actual): los parajes son una descarga opcional
+
       var psize = placesMeta && placesMeta.sizes[p.code] && placesMeta.sizes[p.code][1];
       if (psize) {
         var pon = parajesOn.indexOf(p.code) >= 0, pst2 = parajesState[p.code];
@@ -1914,7 +1866,7 @@
   window.addEventListener('offline', renderConn);
   $('btnSettings').addEventListener('click', function () {
     var p = $('settings'); if (p.hidden) closeBigPanels('settings');
-    // Configuración entera (no solo un apartado)
+
     p.classList.remove('solo'); $('settingsTitle').textContent = 'Configuración';
     p.hidden = !p.hidden;
     if (!p.hidden) { pinnedProvs = selected.slice(); renderConn(); renderSettingsList(); loadPlacesMeta().then(renderSettingsList); }
@@ -1930,8 +1882,7 @@
   });
   $('optAuto').checked = autoProv;
   $('optAuto').addEventListener('change', function () { autoProv = $('optAuto').checked; S.writeJSON('auto', autoProv); });
-  // Pantalla completa: icono siempre visible en la web (navegador). No sale en la app ni en la web instalada, que ya van a pantalla completa.
-  // Safari antiguo y el iPad usan el prefijo webkit; el iPhone no permite pantalla completa en una página web y se le explica cómo conseguirla.
+
   (function () {
     var b = $('btnFull'), ic = $('fullIcon'), de = document.documentElement;
     var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
@@ -1943,7 +1894,7 @@
     function paint() {
       var on = !!cur(), t = on ? 'Salir de pantalla completa' : 'Pantalla completa';
       b.setAttribute('aria-label', t); b.title = t;
-      // Entrar: esquinas hacia fuera; salir: esquinas hacia dentro
+
       ic.setAttribute('d', on ? 'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5' : 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5');
     }
     b.addEventListener('click', function () {
@@ -1958,15 +1909,14 @@
   })();
   $('appVersion').textContent = 'versión ' + CFG.version;
   applyPremiumUi();
-  // En el APK el enlace de descarga no existe (lo quita tools/prepare-android.mjs)
+
   if ($('apkLink')) $('apkLink').hidden = IS_NATIVE || IS_IOS;
-  if ($('iosLink')) $('iosLink').hidden = IS_NATIVE; // el enlace a la App Store se pondrá cuando exista la app para iOS
-  // iPhone/iPad: la web se instala desde Safari (Compartir → Añadir a pantalla de inicio); se avisa una sola vez
+  if ($('iosLink')) $('iosLink').hidden = IS_NATIVE;
+
   var iosStandalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   if ($('iosHint')) $('iosHint').hidden = !IS_IOS || iosStandalone;
   if (IS_IOS && !iosStandalone && !S.readJSON('iosTip', false)) setTimeout(function () { S.writeJSON('iosTip', true); toast('Instálala: toca Compartir y «Añadir a pantalla de inicio»', 7000); }, 5000);
 
-  // ---------- Apariencia: tamaño de las cajas, tamaño de letra y color de la app (los 8 de los favoritos) ----------
   var LOOK_SIZES = [['s', 'Pequeño', 0.9], ['m', 'Normal', 1], ['l', 'Grande', 1.15]];
   var FONT_SIZES = [['s', 'Pequeña', 0.9], ['m', 'Grande', 1], ['xl', 'Muy grande', 1.3]];
   var DENS = [['h', 'Alta', 1], ['m', 'Media', 1.8], ['l', 'Baja', 2.8]];
@@ -1974,7 +1924,7 @@
   if (!look || typeof look !== 'object') look = {};
   if (look.font === 'l') look.font = 'm';
   function lookVal(list, k) { return (list.filter(function (x) { return x[0] === k; })[0] || list[1])[2]; }
-  function dim(hex) { // el mismo color algo más oscuro (botones pulsados)
+  function dim(hex) {
     var n = parseInt(hex.slice(1), 16);
     return '#' + [16, 8, 0].map(function (s) { return ('0' + Math.round(((n >> s) & 255) * 0.82).toString(16)).slice(-2); }).join('');
   }
@@ -1992,7 +1942,7 @@
     renderLook();
     if (densReady && densSeen !== look.dens) { densSeen = look.dens; redrawData(); }
   }
-  // Cantidad de datos en pantalla: cuánto se separan los PK y los iconos (alta = como siempre; media y baja despejan el mapa)
+
   var densReady = false, densSeen = look.dens;
   function dm() { return lookVal(DENS, look.dens || 'h'); }
   function redrawData() { renderMarkers(); renderCams(); renderLive(); renderAgua(); renderHot(); renderWind(); }
@@ -2020,13 +1970,10 @@
   }
   applyLook();
 
-  // ---------- Capas PRO: cámaras, avisos meteorológicos, incendios activos y zonas ----------
-  // SOSpk solo facilita el buscador y el enlace: no copia ni muestra imágenes ni datos ajenos. Todo viene en el «paquete» de la provincia
-  // (el mismo que los parajes): solo las provincias con parajes descargados tienen cámaras, avisos e incendios.
   var layerOn = S.readJSON('capas', null);
-  if (!layerOn || typeof layerOn !== 'object') layerOn = { cam: true, avi: true, inc: true, zon: true }; // con PRO, todo activado hasta que lo apagues
-  var OFF_DEFAULT = { vie: true }; // el viento hace consultas a internet al mover el mapa: empieza apagado
-  // Versión Básica: un sector y un track para probarlos (PRO: hasta 30 sectores y 500 tracks). Lo que ya se tenía se conserva y se ve, aunque se baje de PRO.
+  if (!layerOn || typeof layerOn !== 'object') layerOn = { cam: true, avi: true, inc: true, zon: true };
+  var OFF_DEFAULT = { vie: true };
+
   function layerFree(k) { return k === 'zon' || k === 'trk'; }
   function freeLimit(k) { var n = k === 'zon' ? PRE.freeZones : PRE.freeTracks; return typeof n === 'number' && n >= 0 ? n : 0; }
   function canAddZona(say) {
@@ -2042,13 +1989,13 @@
   function lyrOn(k) { return (isPremium() || layerFree(k)) && (OFF_DEFAULT[k] ? layerOn[k] === true : layerOn[k] !== false); }
   function pkgProvs() { return selected.filter(function (c) { return parajesOn.indexOf(c) >= 0; }); }
   function provName(c) { return provByCode[c] ? provByCode[c].name : c; }
-  // Solo se abren enlaces https (y http de dos webs oficiales de cámaras que aún no tienen https): nunca javascript:, data:, etc.
+
   var HTTP_OK = /^http:\/\/(mct\.gencat\.cat|www\.bcn\.cat)\//i;
-  // Cámaras: solo de los organismos que las publican (si alguien manipulara los datos, no podría meter un enlace a otra web)
+
   var CAM_OK = /^https?:\/\/([a-z0-9-]+\.)*(dgt\.es|gencat\.cat|bcn\.cat|valencia\.es|malaga\.eu|terrassa\.cat|madrid\.es|bizkaimove\.com|vitoria-gasteiz\.org|vigo\.org)\//i;
   function camLink(url) {
     if (typeof url !== 'string' || !CAM_OK.test(url)) { toast('Enlace de cámara no válido'); return; }
-    // Vigo sirve el JPEG sin Content-Type: abierto en el navegador sale como texto. Se enseña en un visor propio (solo se enlaza, no se copia)
+
     if (url.indexOf('https://camaras.vigo.org/') === 0) camView(url, 'Concello de Vigo'); else openLink(url);
   }
   function camView(url, fuente) {
@@ -2082,7 +2029,6 @@
   function two(n) { return ('0' + n).slice(-2); }
   function fmtWhen(t) { var d = new Date(t); return two(d.getDate()) + '/' + two(d.getMonth() + 1) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes()); }
 
-  // --- Cámaras de tráfico: un icono que abre el enlace de la cámara ---
   var camMeta = null, camMetaP = null, camLists = {}, camPending = {};
   var camLayer = L.layerGroup().addTo(map);
   function loadCamMeta() {
@@ -2149,7 +2095,7 @@
       .on('click', function () { camLink(c.url); }).addTo(camLayer);
   }
   map.on('moveend', renderCams);
-  // Cámara más cercana a un punto, para la ficha
+
   function camChip(lat, lon) {
     if (!isPremium() || !framework()) return null;
     var best = K.nearestCamara(allCams(), lat, lon, 5000);
@@ -2159,20 +2105,18 @@
     ]);
   }
 
-  // --- Incendios activos: focos de calor de las últimas 24 h detectados por satélite (NASA FIRMS: VIIRS y MODIS), solo sobre las provincias con paquete ---
-  // En la app Android se leen directamente de la NASA; en la web, de una copia que se actualiza sola cada pocos minutos. Si falla, se usa el mapa de EFFIS (Copernicus).
   var fireLayer = null, hotLayer = L.layerGroup().addTo(map);
   var FIRMS_BASE = 'https://firms.modaps.eosdis.nasa.gov/data/active_fire/';
   var FIRMS_URLS = [FIRMS_BASE + 'noaa-20-viirs-c2/csv/J1_VIIRS_C2_Europe_24h.csv', FIRMS_BASE + 'noaa-21-viirs-c2/csv/J2_VIIRS_C2_Europe_24h.csv', FIRMS_BASE + 'suomi-npp-viirs-c2/csv/SUOMI_VIIRS_C2_Europe_24h.csv', FIRMS_BASE + 'modis-c6.1/csv/MODIS_C6_1_Europe_24h.csv'];
   var FIRMS_WEB = 'https://raw.githubusercontent.com/Cilantro-Corporation/SOSpk/live/firms.csv';
   var hot = [], hotState = 'idle', hotAt = 0;
-  // Superficie quemada de los últimos 7 días (EFFIS, Copernicus; se actualiza a diario): el área afectada, dibujada como en un mapa de incendios
+
   var BURN_URL = 'https://maps.effis.emergency.copernicus.eu/effis?service=WFS&version=2.0.0&request=GetFeature&typeNames=ms:modis.ba.poly.week&outputFormat=' + encodeURIComponent('application/json; subtype=geojson') + '&srsName=EPSG:4326';
   var burn = [], burnState = 'idle', burnAt = 0, burnLayer = L.layerGroup().addTo(map);
   function loadBurn() {
     if (!lyrOn('inc') || burnState === 'loading' || (burnState === 'ok' && Date.now() - burnAt < 1800000)) return;
     burnState = 'loading';
-    // Respuesta de un tercero: tope de tamaño (8 MB) y de número de áreas, y solo polígonos con coordenadas numéricas
+
     fetch(BURN_URL, { credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) {
       if (t.length > 8 * 1048576) throw new Error('demasiado grande');
       var j = JSON.parse(t), fs = j && Array.isArray(j.features) ? j.features.slice(0, 5000) : [];
@@ -2195,12 +2139,12 @@
       if (f.pc === undefined) f.pc = borders.provinceAt(c[1], c[0]) || null;
       if (!f.pc || mine.indexOf(f.pc) < 0) return;
       var ha = Math.round(+p.AREA_HA) || 0;
-      // Un área mal formada no corta el pintado de las demás
+
       try {
         L.geoJSON(f, { style: { color: '#FF4B3E', weight: 2, fillColor: '#FF4B3E', fillOpacity: 0.28 } })
           .on('click', function (e) { L.DomEvent.stopPropagation(e); openBurn(f); })
           .addTo(burnLayer);
-      } catch (err) { /* se ignora esa área */ }
+      } catch (err) {   }
     });
   }
   function pkgBounds() {
@@ -2233,15 +2177,14 @@
       return h.pc && mine.indexOf(h.pc) >= 0;
     });
   }
-  // Manchas de fuego: los focos VIIRS (píxeles de ~375 m) vecinos forman una mancha (K.fireClusters). Se calculan una vez por descarga y por conjunto de provincias.
+
   var clKey = '', clVal = [];
   function mineClusters() {
     var key = hotAt + ':' + pkgProvs().join(',') + ':' + hot.length;
     if (key !== clKey) { clVal = K.fireClusters(mineHot()); clKey = key; }
     return clVal;
   }
-  // Extensión aproximada: cada píxel se dibuja con su tamaño real, coloreado por antigüedad y con contorno. Los dos dibujos (contorno debajo, relleno encima)
-  // van en un panel con una sola opacidad, así al solaparse los píxeles no se oscurecen y solo se ve el borde exterior de la mancha.
+
   var fpGroup = L.layerGroup().addTo(map), fpOut = null, fpFill = null;
   function fpInit() {
     if (fpOut) return;
@@ -2261,7 +2204,7 @@
       if (!c.ha || !bnd.intersects([[c.bb[0], c.bb[1]], [c.bb[2], c.bb[3]]])) return;
       c.pts.forEach(function (p) { if (p.w && bnd.contains([p.lat, p.lon])) vis.push({ p: p, c: c }); });
     });
-    // Incendios enormes (miles de píxeles a la vista): se dibuja una celda de f × f píxeles en lugar de cada píxel, con la hora del más reciente
+
     var f = vis.length > 1200 ? Math.ceil(Math.sqrt(vis.length / 1200)) : 1, cells = [];
     if (f === 1) cells = vis.map(function (v) { var p = v.p, dy = p.h / 2 / 110.57, dx = p.w / 2 / (111.32 * Math.cos(p.lat * Math.PI / 180)); return { b: [[p.lat - dy, p.lon - dx], [p.lat + dy, p.lon + dx]], t: p.t, c: v.c }; });
     else {
@@ -2274,7 +2217,7 @@
     }
     cells.slice(0, 1500).forEach(function (q) {
       L.rectangle(q.b, { renderer: fpOut, interactive: false, stroke: true, color: '#8E1B14', weight: 3, lineJoin: 'miter', fill: true, fillColor: '#8E1B14', fillOpacity: 1 }).addTo(fpGroup);
-      var col = FIRE_COL[fireAge(q.t)]; // el borde del mismo color tapa las juntas entre píxeles
+      var col = FIRE_COL[fireAge(q.t)];
       L.rectangle(q.b, { renderer: fpFill, stroke: true, color: col, weight: 1.5, opacity: 1, fill: true, fillColor: col, fillOpacity: 1 })
         .on('click', function (e) { L.DomEvent.stopPropagation(e); openFire(q.c, fireAge(q.c.t1)); }).addTo(fpGroup);
     });
@@ -2301,7 +2244,7 @@
     hotLayer.clearLayers();
     if (!lyrOn('inc') || hotState !== 'ok') { fpGroup.clearLayers(); return; }
     renderFootprints();
-    // Una chincheta por mancha (en su centro); con muchos píxeles juntos ya no hay una por foco
+
     var bnd = map.getBounds().pad(0.1), grid = {}, n = 0, z = map.getZoom();
     mineClusters().filter(function (c) { return bnd.contains([c.lat, c.lon]); }).sort(function (x, y) { return y.frp - x.frp; }).forEach(function (c) {
       if (n >= 600) return;
@@ -2315,7 +2258,7 @@
     });
   }
   function fireHa(ha) { return ha < 10 ? ha.toFixed(1).replace('.', ',') : String(Math.round(ha)); }
-  // --- Ficha de incendio por bloques: tiempo, superficie (con sus fuentes), perímetro, qué ardió, viento y lo que hay cerca ---
+
   function fcBlock(title, kids) { return el('div', { class: 'fc-b' }, [el('div', { class: 'fc-h', text: title })].concat(kids.filter(Boolean))); }
   function fcRow(k, v) { return el('div', { class: 'fc-r' }, [el('span', { class: 'fc-k', text: k }), el('span', { class: 'fc-v', text: v })]); }
   function fcP(t) { return el('p', { class: 'fc-p', text: t }); }
@@ -2328,7 +2271,7 @@
     $('livePanel').hidden = false;
     $('livePanel').querySelector('.set-scroll').scrollTop = 0;
   }
-  // Polígonos de EFFIS: pertenencia de un punto (anillo exterior sin huecos) y caja
+
   function polysOf(g) { return !g || !g.coordinates ? [] : g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []; }
   function inRing(lat, lon, ring) {
     var ins = false;
@@ -2348,13 +2291,13 @@
     }
     return false;
   }
-  function burnBox(f) { // [sur, oeste, norte, este]
+  function burnBox(f) {
     if (f.bb) return f.bb;
     var b = [90, 180, -90, -180];
     polysOf(f.geometry).forEach(function (p) { (p[0] || []).forEach(function (q) { b[0] = Math.min(b[0], q[1]); b[1] = Math.min(b[1], q[0]); b[2] = Math.max(b[2], q[1]); b[3] = Math.max(b[3], q[0]); }); });
     return (f.bb = b);
   }
-  function burnFor(c) { // el polígono de EFFIS que contiene algún foco de la mancha (el mayor, si son varios)
+  function burnFor(c) {
     if (burnState !== 'ok') return null;
     var best = null;
     burn.forEach(function (f) {
@@ -2365,7 +2308,7 @@
     });
     return best;
   }
-  function effisWhen(s) { // «2026-11-02 13:03:00» (UTC) → fecha y hora locales; sin hora, solo la fecha
+  function effisWhen(s) {
     s = String(s || '');
     if (!s) return '';
     if (/ 00:00:00$/.test(s)) return s.slice(0, 10).split('-').reverse().join('/');
@@ -2373,7 +2316,7 @@
     return isFinite(t) ? fmtWhen(t) : s.slice(0, 16);
   }
   var VEG = [['BROADLEA', 'frondosas'], ['CONIFER', 'coníferas'], ['MIXED', 'bosque mixto'], ['SCLEROPH', 'vegetación esclerófila'], ['TRANSIT', 'transición bosque-matorral'], ['OTHERNATLC', 'matorral, pastos y otras zonas naturales'], ['AGRIAREAS', 'cultivos'], ['ARTIFSURF', 'superficies artificiales'], ['OTHERLC', 'otros']];
-  function fcVeg(p) { // reparto de lo quemado (CORINE Land Cover 2018) y % en Red Natura 2000: vienen en el propio polígono de EFFIS
+  function fcVeg(p) {
     var parts = VEG.map(function (v) { return [Math.round(+p[v[0]] || 0), v[1]]; }).filter(function (v) { return v[0] >= 3; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 4);
     var n2k = Math.round(+p.PERCNA2K || 0);
     if (!parts.length && !n2k) return null;
@@ -2382,7 +2325,7 @@
       fcP('Cruce del perímetro con el mapa europeo de usos del suelo de 2018 (CORINE, recintos de 25 ha como mínimo): describe el paisaje que había, no un inventario de lo que ardió. En un incendio pequeño es solo orientativo.'),
     ]));
   }
-  // Lo que hay cerca (PK, cámaras, agua, tráfico): lo que las demás webs de incendios no enseñan
+
   function fcNear(lat, lon) {
     var rows = [], seen = {}, near = C ? C.nearest(lat, lon, 8000, 6) : [];
     near.forEach(function (n) {
@@ -2455,7 +2398,7 @@
     };
     windAt(c.lat, c.lon).then(show, function () { show(null); });
   }
-  // Pulsar un contorno de EFFIS (sin focos recientes encima): misma ficha, con lo que da EFFIS
+
   function openBurn(f) {
     var p = f.properties || {}, ha = Math.round(+p.AREA_HA) || 0, b = burnBox(f), lat = (b[0] + b[2]) / 2, lon = (b[1] + b[3]) / 2;
     var pill = el('span', { class: 'al-pill', text: '🟥' }); pill.style.background = '#FF4B3E';
@@ -2474,18 +2417,17 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && lyrOn('inc')) loadHot(false); });
   map.on('moveend', renderHot);
 
-  // --- Viento (MET Norway, CC BY 4.0, uso comercial permitido): flechas hacia donde sopla, con la velocidad en km/h ---
   var WIND_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
   var windCache = {}, windState = 'idle', windTimer = 0, windLayer = L.layerGroup().addTo(map);
   var COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
   function windText(w) { return Math.round(w.v) + ' km/h del ' + COMPASS[Math.round(w.dir / 22.5) % 16] + (w.g > w.v + 5 ? ' (rachas de ' + Math.round(w.g) + ')' : ''); }
   function windSnap(x) { return Math.round(x * 10) / 10; }
-  function windParse(j) { // MET Norway da m/s: se pasa a km/h; esta fuente no da rachas
+  function windParse(j) {
     var d0 = j && j.properties && j.properties.timeseries && j.properties.timeseries[0], c = d0 && d0.data && d0.data.instant && d0.data.instant.details;
     var v = c && +c.wind_speed * 3.6, d = c && +c.wind_from_direction;
     return isFinite(v) && isFinite(d) && v >= 0 && v < 400 ? { v: v, dir: ((d % 360) + 360) % 360, g: v, t: Date.now() } : null;
   }
-  function windFetch(pts) { // [[lat, lon], ...] ya ajustados a la rejilla; una consulta por punto (máx. 6 a la vez); guarda en la caché
+  function windFetch(pts) {
     var queue = pts.slice(), fails = 0, total = pts.length;
     function one() {
       var p = queue.shift();
@@ -2506,7 +2448,7 @@
   function windKeys() {
     var size = map.getSize(), cell = 120 * dm(), pts = [], seen = {}, mine = pkgProvs();
     var c = map.getCenter(), mid = [windSnap(c.lat), windSnap(c.lng)];
-    if (map.getZoom() < 7 || !borders || !mine.length) return [mid]; // muy alejado o sin provincias: una flecha en el centro
+    if (map.getZoom() < 7 || !borders || !mine.length) return [mid];
     for (var x = cell / 2; x < size.x; x += cell) for (var y = cell / 2 + 70; y < size.y - 40; y += cell) {
       var ll = map.containerPointToLatLng([x, y]), p = [windSnap(ll.lat), windSnap(ll.lng)], k = p[0] + ',' + p[1], pc = borders.provinceAt(p[0], p[1]);
       if (seen[k] || !pc || mine.indexOf(pc) < 0) continue;
@@ -2530,7 +2472,7 @@
         var w = windCache[p[0] + ',' + p[1]];
         if (!w) return;
         var pin = el('span', { class: 'windpin' + (w.v >= 40 ? ' hi' : w.v >= 20 ? ' mid' : ''), title: 'Viento ' + windText(w) }, [el('span', { class: 'wp-a', text: '➤' }), el('span', { class: 'wp-v', text: String(Math.round(w.v)) })]);
-        pin.firstChild.style.transform = 'rotate(' + Math.round(w.dir + 90) + 'deg)'; // la flecha ➤ apunta al este: hacia donde sopla = dirección + 180°
+        pin.firstChild.style.transform = 'rotate(' + Math.round(w.dir + 90) + 'deg)';
         L.marker(p, { icon: L.divIcon({ className: 'pk-icon', html: pin, iconSize: null }), keyboard: false, zIndexOffset: -1000 })
           .on('click', function () { toast('Viento ' + windText(w), 4000); }).addTo(windLayer);
       });
@@ -2542,14 +2484,13 @@
   map.on('moveend', renderWind);
   setInterval(function () { if (document.visibilityState === 'visible' && lyrOn('vie')) drawWind(); }, 900000);
 
-  // --- Avisos meteorológicos vigentes (AEMET vía Meteoalarm): icono de alerta con el tipo y el enlace a la fuente ---
   var AVISOS_URL = 'https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-spain';
-  var AVISOS_WEB = 'https://raw.githubusercontent.com/Cilantro-Corporation/SOSpk/live/avisos.xml'; // copia que se actualiza sola (la web no puede leer el servicio directamente)
+  var AVISOS_WEB = 'https://raw.githubusercontent.com/Cilantro-Corporation/SOSpk/live/avisos.xml';
   var avisos = [], avisosState = 'idle', avisosAt = 0;
   function liveFetch(url) {
     var http = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
     if (IS_NATIVE && http) return http.get({ url: url, responseType: 'text', connectTimeout: 10000, readTimeout: 20000 }).then(function (r) { return typeof r.data === 'string' ? r.data : String(r.data); });
-    // En local (pruebas) el servidor de pruebas hace de intermediario; en la web real no hay (el servicio no admite lecturas desde páginas)
+
     var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     return fetch(local ? '/__proxy?u=' + encodeURIComponent(url) : url, { credentials: 'omit', cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
   }
@@ -2607,13 +2548,11 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && lyrOn('avi')) loadAvisos(false); });
   setInterval(function () { if (lyrOn('avi') && document.visibilityState === 'visible') loadAvisos(true); }, 600000);
 
-  // --- Datos en directo de la DGT: balizas V16 activas e incidencias (accidentes, cortes, obras, obstáculos) ---
-  // En la app Android se leen directamente del Punto de Acceso Nacional; en la web, de una copia que se actualiza sola cada pocos minutos.
   var SIT_URL = 'https://nap.dgt.es/datex2/v3/dgt/SituationPublication/datex2_v37.xml';
   var SIT_WEB = 'https://raw.githubusercontent.com/Cilantro-Corporation/SOSpk/live/situation.xml';
   var sits = [], sitState = 'idle', sitAt = 0, sitPub = 0;
   var SIT_KINDS = { v16: ['V16', 'Baliza V16'], acc: ['🚨', 'Accidente'], cor: ['⛔', 'Corte'], obs: ['⚠️', 'Obstáculo'], obr: ['🚧', 'Obras'] };
-  var SIT_COL = { v16: '#FFB000', acc: '#FF4B3E', cor: '#FF4B3E', obs: '#FF9F1C', obr: '#FF7A00' }; // obras en naranja: el amarillo es el de las carreteras provinciales
+  var SIT_COL = { v16: '#FFB000', acc: '#FF4B3E', cor: '#FF4B3E', obs: '#FF9F1C', obr: '#FF7A00' };
   var trfOn = S.readJSON('trfk', null);
   if (!trfOn || typeof trfOn !== 'object') trfOn = { acc: true, cor: true, obs: true, obr: true };
   var liveLayer = L.layerGroup().addTo(map);
@@ -2635,7 +2574,7 @@
       renderLive(); renderLayers();
     }).catch(function () { sitState = 'error'; renderLive(); renderLayers(); });
   }
-  // Solo lo que cae en las provincias con paquete (como cámaras y avisos)
+
   function mySits(kind) {
     var mine = pkgProvs();
     if (!mine.length || !borders) return [];
@@ -2657,7 +2596,7 @@
       lines: [(s.road || 'Carretera') + (s.km != null ? ' · km ' + K.formatKm(s.km) : '') + (DIRS[s.dir] ? ' · sentido ' + DIRS[s.dir] : ''), (s.mun || '') + (s.prov && s.prov !== s.mun ? ' (' + s.prov + ')' : ''),
         s.start ? (s.kind === 'v16' ? 'Activa ' + ago(s.start) : 'Desde ' + (Date.now() - s.start < 86400000 ? ago(s.start) : fmtWhen(s.start))) : ''] };
   }
-  // Panel genérico de elementos en directo (balizas, incidencias, puntos de agua)
+
   function openItems(title, items, note) {
     $('liveTitle').textContent = title;
     var box = $('liveList');
@@ -2687,9 +2626,7 @@
     if (s.kind !== 'v16') pin.style.borderColor = SIT_COL[s.kind];
     return L.divIcon({ className: 'pk-icon', html: pin, iconSize: null });
   }
-  // La DGT da el inicio y el fin de la incidencia; unidos en recta cortan las curvas. Se recorta el tramo de la propia
-  // carretera entre esos dos puntos y el icono va a su mitad, sobre la carretera. Si no encaja, no se pinta tramo
-  // (una recta larga sería falsa) y el icono va al punto de inicio que da la DGT.
+
   function sitPath(s) {
     if (s.geo !== undefined && s.geoC === C) return s.geo;
     s.geoC = C; s.geo = null;
@@ -2701,7 +2638,7 @@
       [name, alt].forEach(function (n) { if (!r) r = C.roadPath(n, s.pts[0], s.pts[s.pts.length - 1]); });
       if (r && r.pts.length > 1) { s.geo = r; s.lat = r.mid[0]; s.lon = r.mid[1]; return s.geo; }
     }
-    // Sin encaje: un tramo corto se deja tal cual; uno largo no se pinta y el icono va al inicio
+
     var p0 = s.pts[0], p1 = s.pts[s.pts.length - 1], dLat = (p1[0] - p0[0]) * 111320, dLon = (p1[1] - p0[1]) * 111320 * Math.cos(p0[0] * Math.PI / 180);
     if (Math.sqrt(dLat * dLat + dLon * dLon) <= 300) s.geo = { pts: s.pts, mid: [s.lat, s.lon] };
     else { s.lat = p0[0]; s.lon = p0[1]; }
@@ -2734,7 +2671,7 @@
       n++;
       var g = s.kind !== 'v16' ? sitPath(s) : null;
       if (g && z >= 11) {
-        // Tramo afectado como cinta de balizamiento (borde oscuro y franjas de color y blanco): no se confunde con ninguna carretera
+
         var col = gris ? '#888888' : SIT_COL[s.kind], op = gris ? 0.55 : 1;
         L.polyline(g.pts, { color: '#111111', weight: 11, opacity: 0.75 * op, lineCap: 'butt', interactive: false }).addTo(liveLayer);
         L.polyline(g.pts, { color: '#FFFFFF', weight: 7, opacity: op, lineCap: 'butt', interactive: false }).addTo(liveLayer);
@@ -2752,7 +2689,6 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') loadSits(false); });
   setInterval(function () { if (document.visibilityState === 'visible' && (lyrOn('v16') || lyrOn('trf'))) loadSits(true); }, 120000);
 
-  // --- Puntos de agua para emergencias: hidrantes, tomas, depósitos y balsas (OpenStreetMap, con el paquete de la provincia) ---
   var aguaMeta = null, aguaMetaP = null, aguaLists = {}, aguaPending = {};
   var aguaLayer = L.layerGroup().addTo(map);
   var AGUA_T = [['Hidrante', '#FF4B3E'], ['Toma de aspiración', '#FF9F1C'], ['Depósito de agua', '#2F6BFF'], ['Charca contraincendios', '#00C2D1'], ['Balsa o embalse pequeño', '#00C2D1']];
@@ -2785,7 +2721,7 @@
   function renderAgua() {
     aguaLayer.clearLayers();
     if (!lyrOn('agu')) return;
-    pkgProvs().forEach(function (c) { if (!aguaLists[c]) loadAgua(c).catch(function () { /* esa provincia no tiene */ }); });
+    pkgProvs().forEach(function (c) { if (!aguaLists[c]) loadAgua(c).catch(function () {   }); });
     if (map.getZoom() < 12) return;
     var b = map.getBounds().pad(0.1), ctr = map.getCenter(), vis = [];
     allAgua().forEach(function (a) { if (b.contains([a.lat, a.lon])) vis.push(a); });
@@ -2806,9 +2742,8 @@
   }
   map.on('moveend', renderAgua);
 
-  // --- Zonas y sectores: dibujar punto a punto; si se cierra es un sector (perímetro y área), si no, una ruta ---
   var ZMAX = 30;
-  var ZPTS = 1000;   // puntos por sector o ruta; el dibujo se detiene aquí para que lo guardado siempre se pueda volver a leer
+  var ZPTS = 1000;
   function validZona(z) {
     if (!z || typeof z !== 'object' || typeof z.id !== 'string' || z.id.length > 24 || !Array.isArray(z.pts) || z.pts.length < 2 || z.pts.length > ZPTS) return false;
     for (var i = 0; i < z.pts.length; i++) { var p = z.pts[i]; if (!Array.isArray(p) || !isFinite(p[0]) || !isFinite(p[1]) || Math.abs(p[0]) > 90 || Math.abs(p[1]) > 180) return false; }
@@ -2821,9 +2756,9 @@
   function readZonas() { var v = S.readJSON('zonas', []); return Array.isArray(v) ? v.filter(validZona).slice(0, ZMAX).map(cleanZona) : []; }
   function writeZonas(list) { S.writeJSON('zonas', list.slice(0, ZMAX)); }
   var zonesLayer = L.layerGroup().addTo(map);
-  // Tracks GPX del propio usuario (PRO): todo local, ver js/tracks.js
+
   var TR = window.KMTracks ? window.KMTracks.create({ map: map, L: L, toast: toast, onChange: function () { renderLayers(); renderTracksList(); },
-    // Básica: 1 track; PRO: hasta 500. canAdd enseña el aviso de PRO cuando se llega al tope
+
     cap: function () { return isPremium() ? 500 : freeLimit('trk'); },
     capText: function () { return isPremium() ? '500' : freeLimit('trk') + ' en la versión Básica'; },
     canAdd: function () { return canAddTrack(true); },
@@ -2842,18 +2777,18 @@
         : L.polyline(z.pts, { color: z.col, weight: 3.5, opacity: 0.95, interactive: false });
       shape.addTo(zonesLayer);
       if (z.n) {
-        // Con foto, el nombre responde al cursor y al toque: junto al nombre aparece la foto en pequeño
+
         var pic = z.im === 1 && picOk(), zb = el('span', { class: 'pic-tip' }, [el('span', { class: 'pic-nm', text: z.n })]);
-        // El evento se escucha antes de crear el cartel: uno permanente se abre en el mismo momento de crearlo
+
         if (pic) shape.on('tooltipopen', function (e) {
           var tt = e.tooltip, c = tt.getElement(), key = 'z|' + z.id;
           if (!c || c._picOn) return;
           c._picOn = true;
           var seen = 0;
-          // «mouseenter/mouseleave» y no «mouseover/out»: no se repiten al cambiar el tamaño del cartel bajo el cursor
+
           L.DomEvent.on(c, 'mouseenter', function () { seen = Date.now(); showMini(zb, key, tt); });
           L.DomEvent.on(c, 'mouseleave', function () { hideMini(zb, tt); });
-          // En el móvil el toque lanza antes un «mouseenter»: el segundo toque es el que la oculta
+
           L.DomEvent.on(c, 'click', function (ev) { L.DomEvent.stop(ev); if (Date.now() - seen < 700) return; if (zb.querySelector('.pic-mini')) hideMini(zb, tt); else showMini(zb, key, tt); });
         });
         shape.bindTooltip(zb, { permanent: true, direction: 'center', className: 'zone-label' + (pic ? ' has-pic' : ''), interactive: pic });
@@ -2905,7 +2840,7 @@
   }
   $('drawClose').addEventListener('click', function () { finishDraw(true); });
   $('drawRoute').addEventListener('click', function () { finishDraw(false); });
-  // Lista de sectores (en Configuración)
+
   function renderZonasList() {
     var box = $('zonesList'), list = readZonas();
     clear(box);
@@ -2925,7 +2860,7 @@
     });
   }
   $('zonesNew').addEventListener('click', function () { if (!canAddZona(true)) return; startDraw(); });
-  // Editor de zona: nombre, color del contorno y sombra interior
+
   var editingZ = null, zPic = null;
   function editZona(id) {
     var z = readZonas().filter(function (x) { return x.id === id; })[0];
@@ -2987,7 +2922,6 @@
     toast('Sector borrado');
   });
 
-  // Tracks GPX en Configuración: lista con filtro (puede haber cientos), y edición de nombre, color y foto
   var TRK_PAGE = 40, trkShow = TRK_PAGE, editingT = null, tPic = null;
   function fmtKm(m) { return m >= 1000 ? (m / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' km' : Math.round(m) + ' m'; }
   function openTracksSection() { openSection('secTracks', 'Tracks'); }
@@ -3020,7 +2954,7 @@
     if (sc) sc.scrollTop = keep;
   }
   $('tracksFilter').addEventListener('input', function () { trkShow = TRK_PAGE; renderTracksList(); });
-  $('tracksImport').addEventListener('click', function () { if (TR) TR.pick(); }); // pick() ya avisa de PRO si la versión Básica llegó a su tope
+  $('tracksImport').addEventListener('click', function () { if (TR) TR.pick(); });
   $('tracksShowAll').addEventListener('click', function () { if (TR) TR.setAllVisible(true); });
   $('tracksHideAll').addEventListener('click', function () { if (TR) TR.setAllVisible(false); });
   $('tracksDelAll').addEventListener('click', function () {
@@ -3070,7 +3004,6 @@
     var id = editingT.id; closeTrackEdit(); TR.remove(id); toast('Track borrado');
   });
 
-  // --- Panel «Capas» ---
   var LAYERS = [['cam', '📷', 'Cámaras de tráfico'], ['v16', '🆘', 'Balizas V16 activas'], ['trf', '🚧', 'Accidentes, cortes y obras'], ['avi', '⛈️', 'Avisos meteorológicos'], ['inc', '🔥', 'Incendios activos'], ['vie', '🌬️', 'Viento'],
     ['agu', '💧', 'Hidrantes y puntos de agua'], ['zon', '⬡', 'Sectores'], ['trk', '🥾', 'Tracks']];
   function layerErr() { return navigator.onLine === false ? 'Sin conexión' : 'No disponible ahora'; }
@@ -3140,14 +3073,12 @@
   applyLayers();
   densReady = true;
 
-  // ---------- Mapas sin conexión (app Android): el fondo del mapa de tus provincias guardado en el móvil ----------
-  // Las teselas del IGN se guardan en el almacén del dispositivo; el mapa las usa primero y solo pide a internet las que faltan.
   var MAP_LAYERS = {
     base: { name: 'Mapa', defs: [{ svc: 'ign-base', layer: 'IGNBaseTodo', fmt: 'image/png', kb: 45 }] },
     sat: { name: 'Satélite', defs: [{ svc: 'pnoa-ma', layer: 'OI.OrthoimageCoverage', fmt: 'image/jpeg', kb: 15 }, { svc: 'ign-base', layer: 'IGNBaseOrto', fmt: 'image/png', kb: 10 }] },
   };
   var MAP_ZOOMS = [[13, 'Medio', 'calles principales'], [14, 'Alto', 'calles y caminos']];
-  // Muy alto (zoom 15): hecho, solo PRO y con aviso de peso, pero apagado hasta que el CNIG autorice (CFG.mapMuyAlto). Máximo (16) sigue aplazado (ver docs/premium/TRACKS-Y-MAPAS.md)
+
   if (CFG.mapMuyAlto === true) MAP_ZOOMS.push([15, 'Muy alto', 'calles, caminos y pistas']);
   var mapOpt = S.readJSON('mapopt', null);
   if (!mapOpt || !MAP_LAYERS[mapOpt.layer] || MAP_ZOOMS.every(function (z) { return z[0] !== mapOpt.z; })) mapOpt = { layer: mapOpt && MAP_LAYERS[mapOpt.layer] ? mapOpt.layer : 'base', z: 13 };
@@ -3159,13 +3090,13 @@
   function lat2y(lat, z) { var r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z)); }
   function x2lon(x, z) { return x / Math.pow(2, z) * 360 - 180; }
   function y2lat(y, z) { var n = Math.PI - 2 * Math.PI * y / Math.pow(2, z); return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))); }
-  // Teselas de una provincia, una a una (sin guardar la lista entera): las que tocan la provincia
+
   function tileIter(code, minZ, maxZ) {
     var bb = borders && borders.bbox(code), z = minZ, x, y, x0, x1, y0, y1;
     function setZ() {
       x0 = lon2x(bb[1], z); x1 = lon2x(bb[3], z); y0 = lat2y(bb[2], z); y1 = lat2y(bb[0], z); x = x0; y = y0;
     }
-    // Una tesela cuenta si algún punto de una rejilla de 4×4 dentro de ella cae en la provincia; si el rango es pequeño, entran todas
+
     function inside(zz, xx, yy) {
       if ((x1 - x0 + 1) * (y1 - y0 + 1) <= 6) return true;
       var w = x2lon(xx, zz), e = x2lon(xx + 1, zz), n = y2lat(yy, zz), s = y2lat(yy + 1, zz);
@@ -3185,7 +3116,7 @@
       }
     } };
   }
-  // Nº de teselas de una provincia hasta un zoom: exacto hasta el 12 y, por encima, 4 veces más en cada nivel
+
   function tileCount(code, maxZ) {
     var k = code + '|' + maxZ;
     if (estMemo[k]) return estMemo[k];
@@ -3210,7 +3141,7 @@
     return http.get({ url: url, responseType: 'blob', connectTimeout: 10000, readTimeout: 20000 }).then(function (r) {
       if (r.status !== 200 || typeof r.data !== 'string') throw new Error('HTTP ' + r.status);
       var arr = b64bytes(r.data), ct = (r.headers && (r.headers['Content-Type'] || r.headers['content-type'])) || 'image/png';
-      if (!/^image\/(png|jpeg)\b/i.test(ct)) throw new Error('no es una imagen');   // solo PNG y JPEG (nunca SVG ni HTML)
+      if (!/^image\/(png|jpeg)\b/i.test(ct)) throw new Error('no es una imagen');
       return { resp: new Response(new Blob([arr], { type: ct }), { headers: { 'Content-Type': ct } }), size: arr.length };
     });
   }
@@ -3327,7 +3258,6 @@
     if (total) box.appendChild(el('p', { class: 'set-help', text: 'Guardado en el móvil: unos ' + fmtMB(total) + '.' }));
   }
 
-  // ---------- Ubicación y PK más cercano (en la misma ficha que cualquier punto) ----------
   var watchId = null, meMarker = null, accCircle = null, firstFix = false, autoAsked = {};
   function showMe() {
     if (!me) return;
@@ -3355,7 +3285,7 @@
         accCircle = L.circle([lat, lon], { radius: acc, color: '#1A73E8', weight: 1, fillOpacity: 0.1, interactive: false }).addTo(map);
         meMarker = L.marker([lat, lon], { icon: L.divIcon({ className: 'pk-icon', html: '<span class="me"></span>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false, keyboard: false, zIndexOffset: 100000 }).addTo(map);
       } else { meMarker.setLatLng([lat, lon]); accCircle.setLatLng([lat, lon]).setRadius(acc); }
-      // Con el PK bloqueado la ficha no cambia; si se está viendo otro resultado, solo se actualiza su distancia
+
       if (!locked) {
         if (firstFix || (current && current.me)) showMe();
         else if (current) renderResult(true);
@@ -3371,7 +3301,7 @@
       toast(err.code === 1 ? 'Permiso de ubicación denegado. Actívalo en los ajustes.' : 'No se pudo obtener la ubicación');
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
   });
-  // Bloquear PK: el PK más cercano queda fijo en grande (para dar el aviso aunque se siga circulando)
+
   $('resLock').addEventListener('click', function () {
     locked = !locked;
     lockedAt = Date.now();
@@ -3379,7 +3309,6 @@
     toast(locked ? 'PK bloqueado: no cambiará hasta que lo desbloquees' : 'PK desbloqueado');
   });
 
-  // Mantener pulsado (o clic derecho) igual que pulsar: la ficha del punto (iOS no lanza contextmenu: se detecta a mano)
   var lastPress = 0;
   function pressAt(ll) {
     if (drawing || Date.now() - lastPress < 800 || !C) return;
@@ -3387,7 +3316,7 @@
     showCoord(ll.lat, ll.lng, 'punto marcado', true);
   }
   map.on('contextmenu', function (e) { pressAt(e.latlng); });
-  // Pulsar un sitio del mapa: su ficha como si fuera un PK (coordenadas, PK más cercanos, ir con Maps, copiar, favorito)
+
   map.on('click', function (e) {
     if (drawing) { addDrawPoint(e.latlng); return; }
     if (!C || Date.now() - lastPress < 800) return;
@@ -3412,7 +3341,6 @@
 
   $('btnLayer').addEventListener('click', function () { satellite = !satellite; S.writeJSON('sat', satellite); applyLayer(); });
 
-  // ---------- Enlace directo: #A-2/44.3/1  o  #@40.62,-3.15 ----------
   function fromHash() {
     var h = (location.hash || '').slice(1);
     if (!h || h.length > 80) return false;
@@ -3435,7 +3363,6 @@
     return true;
   }
 
-  // ---------- Arranque ----------
   function validData(d) { return !!d && K.validIndex(d.index) && K.validBorders(d.borders) && d.index.v === d.borders.v; }
   function setIndex(idx, bor) {
     index = idx;
@@ -3444,7 +3371,7 @@
     index.provs.forEach(function (p) { provByCode[p.code] = p; });
     $('dataDate').textContent = 'Datos: ' + String(index.v).replace(/^(\d{4})(\d{2})(\d{2})\d*$/, '$3/$2/$1') + '.';
   }
-  // Índice y límites: los de la app o, en el APK, unos más nuevos descargados antes de la web
+
   function loadBase() {
     var bundled = Promise.all([S.loadJSON('data/index.json'), S.loadJSON('data/borders.json')]).then(function (r) { return { index: r[0], borders: r[1] }; });
     if (!IS_NATIVE) return bundled;
@@ -3452,10 +3379,10 @@
       return validData(r[1]) && r[1].index.v > r[0].index.v ? r[1] : r[0];
     });
   }
-  // Indicador de carga (anillo lima): se ve mientras arranca y mientras se reintenta una descarga que falla
+
   function showLoading(t) { var b = $('loading'); if (!b) return; $('loadingText').textContent = t || 'Cargando datos…'; b.hidden = false; }
   function hideLoading() { var b = $('loading'); if (b) b.hidden = true; }
-  // Un fallo momentáneo (red lenta, la web justo después de publicarse una versión) no debe dar error: se reintenta tres veces, esperando cada vez más
+
   var RETRY_MS = [1500, 3500, 7000];
   function loadBaseRetry(n) {
     return loadBase().catch(function (e) {
@@ -3483,29 +3410,26 @@
     }).catch(function () {
       hideLoading();
       toast('No se pudieron cargar los datos de la app. Comprueba la conexión; se reintentará sola al volver la red.', 8000);
-      // Si la red vuelve, se carga sin tener que recargar la página
+
       window.addEventListener('online', function once() { window.removeEventListener('online', once); location.reload(); });
     });
   }
 
-  // ---------- Actualizaciones (todo lo posible, automático) ----------
-  // Tras actualizarse la app o los datos, un aviso breve al abrirla
   function announceUpdates() {
     var prevApp = S.readJSON('ver', null), prevData = S.readJSON('datav', null);
-    var known = prevApp || S.readJSON('provs', null); // quien ya usaba la 1.0 no tenía guardada la versión
+    var known = prevApp || S.readJSON('provs', null);
     if (known && prevApp !== CFG.version) toast('Actualizada a la versión ' + CFG.version);
     else if (prevData && prevData !== index.v && selected.length) toast('Datos actualizados');
     S.writeJSON('ver', CFG.version);
     S.writeJSON('datav', index.v);
   }
-  // APK: Android no deja instalar un APK sin que la persona lo confirme; se avisa con un toque para descargarlo
+
   function showUpdate(version) {
     $('updateText').textContent = 'Nueva versión ' + version;
     $('update').hidden = false;
   }
   $('updateClose').addEventListener('click', function () { $('update').hidden = true; });
 
-  // Comprueba version.json (pequeño) al abrir y al volver a la app: app nueva y/o datos nuevos
   var lastCheck = 0, swReg = null;
   function checkUpdates() {
     if (navigator.onLine === false || Date.now() - lastCheck < 10 * 60 * 1000) return;
@@ -3515,13 +3439,13 @@
       if (!v || typeof v !== 'object') return null;
       if (typeof v.app === 'string' && /^\d{1,3}(\.\d{1,3}){0,3}$/.test(v.app) && K.newerVersion(v.app, CFG.version)) {
         if (IS_NATIVE) showUpdate(v.app);
-        else if (swReg) swReg.update().catch(function () { /* */ });
+        else if (swReg) swReg.update().catch(function () {   });
       }
       if (typeof v.data === 'string' && /^\d{8,12}$/.test(v.data) && v.data > index.v) return refreshData(base);
       return null;
-    }).catch(function () { /* sin conexión: se sigue con lo que hay */ });
+    }).catch(function () {   });
   }
-  // Datos más nuevos en la web: se validan, se usan y las provincias elegidas se renuevan en segundo plano
+
   function refreshData(base) {
     return S.loadJSON(base + 'data/index.json').then(function (idx) {
       if (!K.validIndex(idx) || !(idx.v > index.v)) return null;
@@ -3531,7 +3455,7 @@
         var codes = selected.filter(function (c) { return idx.provs.some(function (p) { return p.code === c; }); });
         var next = {};
         return Promise.all(codes.map(function (c) {
-          return S.getProvince(c, idx.v).then(function (d) { next[c] = d; }, function () { /* se queda la anterior */ });
+          return S.getProvince(c, idx.v).then(function (d) { next[c] = d; }, function () {   });
         })).then(function () {
           codes.forEach(function (c) { if (!next[c] && provData[c]) next[c] = provData[c]; });
           setIndex(idx, bor);
@@ -3552,10 +3476,6 @@
 
   init();
 
-  // ---------- PWA ----------
-  // La versión nueva del service worker se activa sola; la página se recarga en un momento seguro: al salir de
-  // la app o al volver a ella, nunca con una búsqueda a medias, la ficha abierta o la ubicación activa.
-  // (en local solo con 127.0.0.1, para poder probarlo; con "localhost" no se instala y no hay caché)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1') && location.hostname !== 'localhost' && !IS_NATIVE) {
     var hadController = !!navigator.serviceWorker.controller, updateReady = false;
     var safeToReload = function () {
@@ -3564,16 +3484,16 @@
     };
     var reloadIfSafe = function () { if (updateReady && safeToReload()) { updateReady = false; location.reload(); } };
     navigator.serviceWorker.addEventListener('controllerchange', function () {
-      if (!hadController) { hadController = true; return; } // primera instalación: no hay nada que recargar
+      if (!hadController) { hadController = true; return; }
       updateReady = true;
       if (document.visibilityState === 'hidden') reloadIfSafe();
     });
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && swReg) swReg.update().catch(function () { /* */ });
+      if (document.visibilityState === 'visible' && swReg) swReg.update().catch(function () {   });
       reloadIfSafe();
     });
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').then(function (reg) { swReg = reg; }).catch(function () { /* */ });
+      navigator.serviceWorker.register('sw.js').then(function (reg) { swReg = reg; }).catch(function () {   });
     });
   }
 })();

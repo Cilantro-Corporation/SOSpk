@@ -1,4 +1,3 @@
-/* SOSpk — almacenamiento de provincias (sin conexión) y preferencias */
 (function (root) {
   'use strict';
 
@@ -25,8 +24,6 @@
     return d;
   }
 
-  // ---- Firma de los datos: cada archivo de data/ debe cuadrar con data/manifest.json, firmado con Ed25519 (tools/firmar-datos.mjs).
-  // Si alguien cambiara los datos donde se publican (por ejemplo, para mover un PK), la app los rechaza y sigue con lo que tenía.
   var DATA_PREFIX = 'SOSPKDATA1.', B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   var manifests = {};
   function b64u(s) {
@@ -38,11 +35,11 @@
   }
   function ascii(s) { var b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255; return b; }
   function signingOn() { return !!(CFG.datosPublica && root.nacl && root.crypto && root.crypto.subtle && root.TextEncoder); }
-  // Lista firmada de la carpeta data/ de un origen (la propia app/web o la web pública); se pide una vez por origen
+
   function manifestFor(base) {
     if (!manifests[base]) {
       var go = function () { return fetch(base + 'data/manifest.json', { credentials: base ? 'omit' : 'same-origin', cache: 'no-cache' }).then(readText); };
-      // Un fallo momentáneo (red lenta, la web publicándose) se reintenta una vez antes de rendirse
+
       manifests[base] = go().catch(function () { return new Promise(function (r) { setTimeout(r, 1500); }).then(go); }).then(function (t) {
         var j = JSON.parse(t), pub = b64u(CFG.datosPublica), sig = b64u(j && j.s);
         if (!j || j.v !== 1 || typeof j.m !== 'string' || !pub || pub.length !== 32 || !sig || sig.length !== 64) throw new Error('manifiesto no válido');
@@ -51,12 +48,12 @@
         if (!files || typeof files !== 'object') throw new Error('manifiesto no válido');
         return files;
       });
-      manifests[base].catch(function () { delete manifests[base]; });   // si falla (sin conexión), se reintenta la próxima vez
+      manifests[base].catch(function () { delete manifests[base]; });
     }
     return manifests[base];
   }
   function hex(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += (b[i] < 16 ? '0' : '') + b[i].toString(16); return s; }
-  // url: «data/…» (relativa) o «<web pública>data/…». Lo que no está en data/ (version.json) no se comprueba
+
   function verifyData(url, text) {
     if (!signingOn()) return Promise.resolve(text);
     var m = /^(.*?)data\/([A-Za-z0-9_\-\/]+\.json)(\?.*)?$/.exec(url);
@@ -76,7 +73,6 @@
     });
   }
 
-  // Busca la provincia: 1) guardada en el móvil, 2) archivo de la propia app/web, 3) web pública
   function getProvince(code, version) {
     if (!/^[A-Z]{1,2}$/.test(code)) return Promise.reject(new Error('código no válido'));
     var cached = null;
@@ -97,7 +93,7 @@
       var sameOrigin = new URL(CFG.remoteBase).origin === root.location.origin;
       function load(url) { return fetchJson(url).then(function (r) { return { d: parseProvince(r.text, code), text: r.text }; }); }
       function fresh(x) { return !version || x.d.v === version; }
-      // APK: si la copia incluida en la app es más antigua que el índice, se pide la de la web
+
       return load(local).then(function (x) {
         if (fresh(x) || sameOrigin) return x;
         return load(remote).then(function (y) { return fresh(y) || y.d.v > x.d.v ? y : x; }, function () { return x; });
@@ -105,15 +101,15 @@
         if (sameOrigin) throw e;
         return load(remote);
       }).then(function (x) {
-        if (cached && cached.v > x.d.v) return cached; // nunca se sustituye lo guardado por algo más antiguo
+        if (cached && cached.v > x.d.v) return cached;
         if (hasCache) {
           caches.open(CACHE).then(function (c) {
             return c.put(cacheKey(code), new Response(x.text, { headers: { 'Content-Type': 'application/json' } }));
-          }).catch(function () { /* sin espacio: se usará en memoria */ });
+          }).catch(function () {   });
         }
         return x.d;
       }).catch(function (e) {
-        if (cached) return cached; // versión antigua guardada: mejor que nada sin conexión
+        if (cached) return cached;
         throw e;
       });
     });
@@ -121,7 +117,7 @@
 
   function removeProvince(code) {
     if (!hasCache) return Promise.resolve();
-    return caches.open(CACHE).then(function (c) { return c.delete(cacheKey(code)); }).catch(function () { /* */ });
+    return caches.open(CACHE).then(function (c) { return c.delete(cacheKey(code)); }).catch(function () {   });
   }
 
   function storedProvinces() {
@@ -131,9 +127,6 @@
     }).catch(function () { return []; });
   }
 
-  // ---- Topónimos: municipios de España, lugares de cada provincia y parajes (descarga opcional) ----
-  // kind: 'municipios' (code '') | 'lugares' | 'parajes'. Primero lo guardado (si es de esa versión), luego la app
-  // o la web. Sin conexión vale lo guardado aunque sea antiguo.
   function placesKey(kind, code) { return new URL('kmes-' + kind + '/' + (code || 'es') + '.json', root.location.href).href; }
   function placesPath(kind, code) { return kind === 'municipios' ? 'data/municipios.json' : 'data/' + kind + '/' + code + '.json'; }
   function parsePlaces(text, kind, code) {
@@ -166,7 +159,7 @@
         if (cached && cached.v > x.d.v) return cached;
         if (hasCache) caches.open(CACHE).then(function (c) {
           return c.put(placesKey(kind, code), new Response(x.text, { headers: { 'Content-Type': 'application/json' } }));
-        }).catch(function () { /* sin espacio */ });
+        }).catch(function () {   });
         return x.d;
       }).catch(function (e) {
         if (cached) return cached;
@@ -176,10 +169,9 @@
   }
   function removePlaces(kind, code) {
     if (!hasCache) return Promise.resolve();
-    return caches.open(CACHE).then(function (c) { return c.delete(placesKey(kind, code)); }).catch(function () { /* */ });
+    return caches.open(CACHE).then(function (c) { return c.delete(placesKey(kind, code)); }).catch(function () {   });
   }
 
-  // ---- Índice y límites más nuevos que los incluidos en la app (APK), guardados para usarlos sin conexión ----
   function dataKey(name) { return new URL('kmes-data/' + name + '.json', root.location.href).href; }
   function storedData() {
     if (!hasCache) return Promise.resolve(null);
@@ -196,15 +188,14 @@
     return caches.open(CACHE).then(function (c) {
       var put = function (n, v) { return c.put(dataKey(n), new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } })); };
       return Promise.all([put('index', index), put('borders', borders)]);
-    }).catch(function () { /* */ });
+    }).catch(function () {   });
   }
 
-  // ---- Preferencias (localStorage, siempre validadas al leer) ----
   function readJSON(k, fallback) {
     try { var v = JSON.parse(root.localStorage.getItem('kmes.' + k)); return v == null ? fallback : v; } catch (e) { return fallback; }
   }
   function writeJSON(k, v) {
-    try { root.localStorage.setItem('kmes.' + k, JSON.stringify(v)); } catch (e) { /* modo privado */ }
+    try { root.localStorage.setItem('kmes.' + k, JSON.stringify(v)); } catch (e) {   }
   }
 
   root.KMStore = {

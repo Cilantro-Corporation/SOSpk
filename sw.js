@@ -1,6 +1,3 @@
-/* SOSpk — service worker: la app funciona sin conexión tras la primera visita.
-   Las provincias descargadas las guarda la propia app en la caché "kmes-provincias" (aquí no se tocan).
-   Una versión nueva se instala y se activa sola; la app se recarga cuando es seguro (al volver a ella). */
 'use strict';
 var CACHE = 'kmes-app-v1.2.35e';
 var KEEP = [CACHE, 'kmes-provincias'];
@@ -14,7 +11,7 @@ var SHELL = [
 ];
 
 self.addEventListener('install', function (e) {
-  // 'reload': archivos recién publicados, no los de la caché HTTP del navegador
+
   e.waitUntil(caches.open(CACHE).then(function (c) {
     return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: 'reload' }); }));
   }).then(function () { return self.skipWaiting(); }));
@@ -37,12 +34,12 @@ self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;        // teselas del mapa: caché normal del navegador
-  if (/\/data\/(prov|lugares|parajes|camaras|agua)\/|\/data\/municipios\.json$/.test(url.pathname)) return; // provincias y topónimos: los gestiona la app
-  if (/\/version\.json$/.test(url.pathname)) return;       // comprobación de versión: siempre de la red
-  // Pagos, licencias, información y datos en directo: nunca a la caché (renovaciones y revocadas al día; la página de gracias lleva la licencia)
+  if (url.origin !== self.location.origin) return;
+  if (/\/data\/(prov|lugares|parajes|camaras|agua)\/|\/data\/municipios\.json$/.test(url.pathname)) return;
+  if (/\/version\.json$/.test(url.pathname)) return;
+
   if (/\/(api|info|licencias|descargas|live)\//.test(url.pathname) || /\.php$/.test(url.pathname)) return;
-  // Índice, límites y versión de los topónimos: primero la red (datos nuevos al momento); sin conexión, la copia guardada
+
   if (/\/data\/(index|borders|lugares|manifest)\.json$/.test(url.pathname)) {
     e.respondWith(caches.open(CACHE).then(function (cache) {
       var net = fromNetwork(cache, req).catch(function () { return null; });

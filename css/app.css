@@ -11,17 +11,17 @@
   --text: #F2F2F2;
   --muted: #8F8F8F;
   --danger: #FF6B5E;
-  --t-A: #2F6BFF;  /* autovías y autopistas */
-  --t-N: #FF4B3E;  /* nacionales */
-  --t-R: #17A04A;  /* autonómicas */
-  --t-P: #F2D600;  /* provinciales y locales */
+  --t-A: #2F6BFF;
+  --t-N: #FF4B3E;
+  --t-R: #17A04A;
+  --t-P: #F2D600;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --head: 'Oswald', 'Arial Narrow', Impact, sans-serif;
-  --box: 1;   /* tamaño de las cajas (Configuración › Opciones › Apariencia) */
-  --fs: 1;    /* tamaño de letra */
+  --box: 1;
+  --fs: 1;
   --body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -35,10 +35,8 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 
 #map { position: fixed; inset: 0; background: #D9D9D6; z-index: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
-/* Tamaño de letra elegido: se amplía el contenido de las cajas (su ancho no cambia) */
 .search, .update, .res, .near-list, .sheet-msg, .acts, .alt, .panel-head, .list, .set-scroll, .fe-body, .fe-acts { zoom: var(--fs); }
 
-/* ---------- Parte superior ---------- */
 .top { container-type: inline-size;
   position: fixed; left: 0; right: 0; top: 0; z-index: 500; padding-top: var(--safe-t); box-shadow: 0 2px 0 var(--lime);
   background: rgba(11,11,11,.75); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
@@ -74,7 +72,6 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .go { height: calc(34px * var(--box)); width: calc(38px * var(--box)); flex: none; border: 0; border-radius: 8px; background: var(--lime); color: var(--bg); font-family: var(--head); font-weight: 700; font-size: 16px; letter-spacing: .5px; }
 .go:active { background: var(--lime-dim); }
 
-/* Barra horizontal de las sugerencias con el estilo de la app: fina, oscura, tirador lima */
 .suggest { flex: 0 0 100%; min-width: 0; display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; scrollbar-color: var(--lime) var(--panel); }
 .suggest::-webkit-scrollbar { height: 5px; }
 .suggest::-webkit-scrollbar-track { background: var(--panel); border-radius: 3px; }
@@ -98,23 +95,18 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
   border: 0; border-radius: 999px; background: var(--lime); color: var(--bg); font-family: var(--head); font-weight: 700; font-size: 14px; padding: 4px 12px; min-height: 30px;
 }
 
-/* ---------- Aviso de versión nueva ---------- */
 .update { display: flex; align-items: center; gap: 2px; margin: 0 6px 5px; padding: 1px 2px 1px 10px; border-radius: 999px; background: var(--lime); color: var(--bg); }
 .up-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; font-weight: 700; font-size: 13px; min-height: 30px; }
 .up-main span { flex: 1; min-width: 0; line-height: 1.2; }
 .up-act { border-radius: 999px; background: var(--bg); color: var(--lime); font-family: var(--head); font-weight: 700; font-size: 14px; letter-spacing: .5px; padding: 3px 11px; white-space: nowrap; }
 .up-close { border: 0; background: none; color: var(--bg); font-size: 20px; width: 30px; height: 30px; flex: none; }
 
-/* ---------- Controles del mapa ---------- */
 .map-ctrls { position: fixed; right: calc(4px + var(--safe-r)); z-index: 450; display: flex; flex-direction: column-reverse; flex-wrap: wrap-reverse; align-content: flex-end; gap: 4px; bottom: var(--ctrl-b, calc(var(--safe-b) + 18px)); max-height: var(--ctrl-h, none); width: var(--ctrl-w, auto); }
-/* Orden de abajo arriba: ubicación, mapa, capas, sectores, tracks, información (si no caben en una columna, se parte en dos hacia la izquierda) */
+
 #btnLocate { order: 1; } #btnLayer { order: 2; } #btnLayers { order: 3; } #btnZoneAdd { order: 4; } #btnTracks { order: 5; } #btnInfo { order: 6; }
 .map-ctrls .icon-btn { width: calc(44px * var(--fs)); height: calc(44px * var(--fs)); background: var(--bg); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 .map-ctrls .icon-btn.on { background: var(--lime); color: var(--bg); }
 
-
-/* ---------- Ficha de resultado (compacta) ---------- */
-/* La ficha va dentro de la misma tarjeta que el buscador (una sola caja) */
 .sheet { padding: 2px 5px 5px; border-top: 1px solid var(--line); }
 .res { display: flex; align-items: center; gap: 6px; margin: 0 0 3px 2px; min-height: calc(30px * var(--box)); }
 .res-road {
@@ -143,7 +135,7 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .act-main { background: var(--lime); color: var(--bg); font-weight: 700; }
 .act-main:active { background: var(--lime-dim); }
 .act-wa svg { color: #25D366; }
-/* PK más cercanos al punto, en la misma ficha */
+
 .near-list { display: flex; gap: 4px; margin: 0 0 3px; overflow-x: auto; scrollbar-width: none; }
 .near-list::-webkit-scrollbar { display: none; }
 .nl {
@@ -155,16 +147,15 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .nl-d { margin-left: 4px; font-family: var(--body); font-size: 12px; color: var(--muted); white-space: nowrap; }
 .nl-ll { flex: none; align-self: center; font-size: 12px; color: var(--muted); padding: 0 4px; font-variant-numeric: tabular-nums; }
 .sheet-msg { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 13px; color: var(--muted); margin: 0 2px 5px; line-height: 1.3; }
-/* PK bloqueado: en grande para leerlo de un vistazo */
+
 .sheet.locked .res-km { font-size: 38px; }
 .sheet.locked .res-road { font-size: 22px; padding: 3px 9px; }
 .sheet.locked .res-sub { color: var(--lime); white-space: normal; }
-/* Mover la tarjeta: mantener pulsada una parte negra y arrastrar */
+
 .top.dragging { box-shadow: 0 0 0 2px var(--lime), 0 10px 30px rgba(0,0,0,.45) !important; user-select: none; -webkit-user-select: none; }
 .top.armed { box-shadow: 0 0 0 2px var(--lime), 0 4px 18px rgba(0,0,0,.4); }
 .alt { margin-top: 6px; width: 100%; border: 1.5px dashed var(--lime); background: none; color: var(--lime); border-radius: 10px; padding: 6px 10px; font-size: 12px; min-height: 34px; }
 
-/* ---------- Paneles ---------- */
 .panel {
   position: fixed; left: 0; right: 0; bottom: 0; top: calc(var(--safe-t) + 44px); z-index: 700; background: var(--bg);
   padding: 10px 12px calc(var(--safe-b) + 10px); display: flex; flex-direction: column; border-radius: 16px 16px 0 0; box-shadow: 0 -3px 0 var(--lime);
@@ -183,7 +174,6 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .list .del { border: 0; background: none; color: var(--muted); font-size: 22px; width: 40px; height: 40px; }
 .list .empty { color: var(--muted); padding: 24px 4px; border: 0; }
 
-/* Editor de favorito: nombre, color e icono */
 .panel.fav-edit { top: auto; z-index: 800; max-height: calc(100% - var(--safe-t) - 20px); }
 .fe-body { overflow-y: auto; }
 .fe-where { color: var(--muted); font-size: 13px; margin: -4px 0 8px; font-variant-numeric: tabular-nums; }
@@ -203,7 +193,7 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .fav-n { color: var(--text); font-weight: 600; }
 
 .set-scroll { overflow-y: auto; flex: 1; padding-bottom: 20px; }
-/* Apartados plegables (acordeón) */
+
 .sec { border-bottom: 2px solid var(--lime); }
 .sec > summary {
   list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 14px 2px; min-height: 48px;
@@ -215,7 +205,6 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .sec > summary small { color: #CFCFCF; font-family: var(--body); font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sec[open] { padding-bottom: 14px; }
 
-/* Barra de desplazamiento con el estilo de la app: fina, oscura, pulgar lima, sin flechas */
 .set-scroll, .list, .fe-body { scrollbar-width: thin; scrollbar-color: var(--lime) var(--panel); }
 .set-scroll::-webkit-scrollbar, .list::-webkit-scrollbar, .fe-body::-webkit-scrollbar { width: 6px; }
 .set-scroll::-webkit-scrollbar-track, .list::-webkit-scrollbar-track, .fe-body::-webkit-scrollbar-track { background: var(--panel); border-radius: 3px; }
@@ -239,13 +228,13 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .pp-t { flex: 1; font-size: 13px; color: #CFCFCF; }
 .pp-b { border: 0; border-radius: 999px; background: var(--panel-2); color: var(--lime); font-family: var(--head); font-weight: 700; font-size: 13px; padding: 5px 11px; min-height: 32px; white-space: nowrap; }
 .pp-b.on { background: none; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); }
-/* Parajes: descargados, la marca y los KB en lima; sin descargar o borrados, en gris */
+
 .pp-b.pp-par { color: var(--muted); }
 .pp-b.pp-par.on { color: var(--lime); }
 .pp-b.pp-par.err { color: var(--danger); }
 .pp-b.err { color: var(--danger); }
 .chip.place .pin { font-size: 13px; line-height: 1; }
-/* Apariencia */
+
 .look { margin: 10px 0 4px; }
 .look-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 2px; font-size: 15px; }
 .look-row.col { flex-direction: column; align-items: flex-start; }
@@ -273,8 +262,6 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
   background: var(--lime); color: var(--bg); font-weight: 600; padding: 10px 16px; border-radius: 999px; max-width: 92%; text-align: center; font-size: 14px;
 }
 
-/* Indicador de carga: el triángulo de Penrose de CILANTROPIC se desmonta y se monta sin parar mientras se carga.
-   La pieza verde grande se queda quieta; las otras tres se deslizan hacia fuera, cada una por su propio eje (arriba-izquierda, abajo-izquierda y derecha). */
 .loading {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 850; top: calc(var(--top-h, 110px) + 10px);
   display: flex; align-items: center; gap: 26px; padding: 14px 24px 14px 20px; border-radius: 20px; width: max-content; max-width: calc(100vw - 24px); white-space: nowrap; background: var(--bg); color: var(--lime);
@@ -289,17 +276,15 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 @keyframes pz-a { 0%, 10% { transform: translate(0, 0); } 42%, 58% { transform: translate(-72px, -99px); } 90%, 100% { transform: translate(0, 0); } }
 @keyframes pz-c { 0%, 10% { transform: translate(0, 0); } 42%, 58% { transform: translate(-70px, 100px); } 90%, 100% { transform: translate(0, 0); } }
 @keyframes pz-d { 0%, 10% { transform: translate(0, 0); } 42%, 58% { transform: translate(150px, 0); } 90%, 100% { transform: translate(0, 0); } }
-/* Quien prefiere menos movimiento: las piezas no se desplazan, solo late suavemente */
+
 @media (prefers-reduced-motion: reduce) {
   .loading .pz-a, .loading .pz-c, .loading .pz-d { animation: pz-pulso 2.4s ease-in-out infinite; }
   @keyframes pz-pulso { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 }
 
-/* ---------- Marcadores PK: forma y color según el tipo de carretera ----------
-   autovía/autopista = escudo azul · nacional = círculo rojo · autonómica = hexágono verde · provincial/local = cuadrado amarillo */
 .pk-icon { width: auto !important; height: auto !important; background: none; border: 0; }
 .pk { display: inline-block; transform: translate(-50%, -50%); filter: drop-shadow(0 0 1px rgba(0,0,0,.9)) drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
-/* Bordes pegados al número (mismo tamaño de cifra, menos relleno); principio y fin de autovías y nacionales: cartel más grande */
+
 .pk-s {
   display: flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 3px; white-space: nowrap;
   font-family: var(--head); font-weight: 700; font-size: 12px; line-height: 1; letter-spacing: -.1px; color: #fff; background: #333;
@@ -310,15 +295,15 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .pk-P .pk-s { background: var(--t-P); color: #111; border-radius: 4px; box-shadow: inset 0 0 0 1.5px #111; }
 .pk.big .pk-s { font-size: 13.5px; height: 22px; padding: 0 6px; }
 .pk.big.pk-A .pk-s { height: 27px; padding: 0 6px 5px; }
-/* PK de la carretera marcada: su mismo color, con borde blanco para destacarlos */
+
 .pk.hl { filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
 .legend { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 12px; font-size: 14px; margin: 4px 0 8px; }
 .legend .pk { transform: none; justify-self: center; }
 .target { display: block; width: 30px; height: 30px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--lime); border: 3px solid #111; box-shadow: 0 3px 10px rgba(0,0,0,.45); }
 .target::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #111; }
-/* Otros sitios con el mismo km (para elegir) */
+
 .altpin { display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; background: #0B0B0B; color: var(--lime); border: 2.5px solid var(--lime); font-family: var(--head); font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
-/* Favorito fijo en el mapa */
+
 .favpin { display: block; transform: translate(-50%, -50%); font-size: 26px; line-height: 1; color: var(--lime); cursor: pointer; -webkit-text-stroke: 1.5px #0B0B0B; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .favpin.ic { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #0B0B0B; border: 2.5px solid var(--lime); font-size: 16px; -webkit-text-stroke: 0; text-shadow: none; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
 .favpin.in-list { transform: none; flex: none; width: 30px; text-align: center; }
@@ -326,20 +311,20 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .me { display: block; width: 18px; height: 18px; border-radius: 50%; background: #1A73E8; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(26,115,232,.25); }
 
 .leaflet-container { font-family: var(--body); }
-.leaflet-control-attribution { display: none; } /* la atribución está en Configuración › Créditos */
+.leaflet-control-attribution { display: none; }
 .leaflet-top { top: calc(var(--top-h, 110px) + 8px); }
 .leaflet-bar a { background: var(--bg); color: var(--lime); border-color: var(--line); }
 
 @media (min-width: 760px) {
   .top { right: auto; width: calc(400px * var(--box)); left: max(8px, var(--safe-l)); top: 8px; border-radius: 12px; box-shadow: 0 0 0 1.5px var(--lime); }
-  /* Ficha de resultado y paneles justo debajo del buscador, también arriba a la izquierda */
+
   .panel { left: calc(var(--top-x, 8px)); right: auto; width: calc(400px * var(--box)); top: calc(var(--top-h, 100px) + 8px); bottom: auto; border-radius: 12px; box-shadow: 0 0 0 1.5px var(--lime); }
   .panel { bottom: 8px; }
   .panel.fav-edit { top: calc(var(--top-h, 100px) + 8px); bottom: auto; max-height: calc(100% - var(--top-h, 100px) - 16px); }
   .toast { top: 14px; left: calc(50% + 204px); max-width: calc(100% - 430px); }
   .leaflet-top { top: 4px; }
 }
-/* Tablet (pantalla táctil grande): tarjetas algo más anchas y botones más grandes para el dedo */
+
 @media (min-width: 760px) and (pointer: coarse) {
   .top, .panel { width: calc(420px * var(--box)); }
   .search .icon-btn { width: calc(36px * var(--box)); height: calc(36px * var(--box)); }
@@ -351,36 +336,32 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
   .map-ctrls .icon-btn { width: calc(52px * var(--fs)); height: calc(52px * var(--fs)); }
   .toast { left: calc(50% + 214px); max-width: calc(100% - 450px); }
 }
-/* Móvil apaisado: la caja se queda en la zona de la izquierda (sube y baja, no se lleva a la derecha) y deja libre la franja de los iconos */
+
 @media (orientation: landscape) and (max-height: 500px) {
   .top { right: auto; left: max(8px, var(--safe-l)); width: min(calc(400px * var(--box)), calc(100% - 150px - var(--safe-l))); border-radius: 12px; box-shadow: 0 0 0 1.5px var(--lime); }
   .top.float { padding-top: 0; }
 }
-/* Pantallas bajas (móvil en horizontal): la ficha no tapa medio mapa */
+
 @media (max-height: 500px) and (max-width: 1000px) {
   .near-list { flex-direction: row; overflow-x: auto; }
   .nl { flex: none; }
 }
 
-/* Configuración: ventana centrada en la pantalla (con el mapa oscurecido detrás) hasta que se cierre */
 .panel.settings, .panel.premium {
   left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); z-index: 800;
   width: min(calc(440px * var(--box)), calc(100% - 20px)); height: auto; max-height: calc(100% - 24px - var(--safe-t) - var(--safe-b));
   border-radius: 14px; box-shadow: 0 0 0 1.5px var(--lime), 0 0 0 100vmax rgba(0,0,0,.55);
 }
 
-/* Los iconos Sectores y Tracks abren la misma ventana central pero enseñando solo ese apartado */
 #settings.solo .set-scroll > details.sec:not(.pick) { display: none; }
 #settings.solo .set-scroll > details.sec.pick > summary, #settings.solo .sec-up { display: none; }
 
-/* Acciones: solo iconos cuando la tarjeta es pequeña; con espacio vuelve el texto */
 .act svg { width: 18px; height: 18px; }
 .act span { display: none; }
 @container (min-width: 460px) { .act span { display: inline; } }
 .acts { grid-template-columns: 1.6fr 1fr 1fr 1fr; }
 .acts.no-apple { grid-template-columns: 1.6fr 1fr 1fr; }
 
-/* PRO: ventana, panel «Capas», candados */
 .panel.premium { z-index: 850; }
 .prem-reason { margin: 0 0 10px; padding: 9px 12px; border-radius: 10px; background: var(--lime); color: var(--bg); font-weight: 700; font-size: 14px; line-height: 1.3; }
 .prem-list { list-style: none; margin: 0 0 12px; padding: 0; }
@@ -410,7 +391,6 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .chip.lockchip { opacity: .85; }
 @media (min-width: 760px) { .layers-pop { bottom: var(--ctrl-b, calc(var(--safe-b) + 18px)); } }
 
-/* Capas PRO */
 .lyr.on { outline: 1px solid var(--lime); }
 .lyr.on .lyr-s { color: var(--lime); }
 .campin { display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #0B0B0B; border: 2px solid var(--lime); font-size: 14px; line-height: 1; }
@@ -428,7 +408,7 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .al-pill { color: #0B0B0B; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
 .al-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .al-link { display: inline-block; margin-top: 4px; color: var(--lime); font-size: 13px; }
-/* Ficha de incendio por bloques */
+
 .fc-b { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .fc-h { font-family: var(--head); font-weight: 700; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 .fc-r { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; padding: 2px 0; }
@@ -448,7 +428,7 @@ button svg, .act svg, .icon-btn svg { width: 22px; height: 22px; fill: currentCo
 .zl-dot { width: 18px; height: 18px; border-radius: 4px; border: 2px solid; flex: none; }
 .zone-del { margin-top: 10px; color: #FF4B3E; }
 .zone-label { background: rgba(11,11,11,.75); border: 0; color: #fff; font-size: 11px; box-shadow: none; padding: 1px 6px; }
-/* Cartel con nombre y, si hay foto, miniatura al pasar el cursor o pulsar (favoritos, sectores, inicio y fin de un track) */
+
 .pic-tip { display: inline-flex; align-items: center; gap: 6px; }
 .pic-mini { display: block; height: 44px; max-width: 72px; object-fit: cover; border-radius: 6px; border: 1.5px solid var(--lime); }
 .pic-tt { background: #0B0B0B; color: #fff; border: 1.5px solid var(--lime); font-size: 12px; padding: 4px 8px; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
@@ -524,7 +504,7 @@ body.drawing .sheet { display: none; }
 .layers-pop { z-index: 600; max-height: calc(100vh - var(--top-h, 120px) - 40px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--lime) var(--panel); }
 .lyr-sub { margin-left: 8px; }
 .lyr { min-height: 36px; }
-/* Avisos y balizas V16: justo bajo la tarjeta de arriba (o en el borde superior si la tarjeta está abajo) */
+
 .chips { top: var(--chips-top, calc(var(--top-h, 0px) + 6px)); }
 .hotpin { display: grid; place-items: center; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #0B0B0B; border: 2px solid #FF4B3E; font-size: 13px; line-height: 1; box-sizing: border-box; }
 .hotpin.hp1 { border-color: #FF9F1C; }
@@ -546,7 +526,7 @@ body.drawing .sheet { display: none; }
 .look-row { flex-wrap: wrap; }
 .look-row .segs { flex-wrap: wrap; max-width: 100%; border-radius: 18px; }
 .look-row > span { min-width: 0; }
-/* Editor de sectores: hoja baja para que el sector siga a la vista al elegir colores */
+
 .panel.zones#zoneEdit { top: auto; max-height: 62%; }
 .map-ctrls .icon-btn svg { width: calc(22px * var(--fs)); height: calc(22px * var(--fs)); }
 .sec-up { display: flex; align-items: center; justify-content: flex-end; width: 100%; height: 36px; margin-top: 8px; border: 0; background: none; padding: 0 2px; }
@@ -572,7 +552,6 @@ body.drawing .sheet { display: none; }
 @media (max-width: 759px) { .leaflet-control-zoom { display: none; } }
 .leaflet-top.leaflet-right .leaflet-control-zoom { margin-top: var(--zoom-dy, 10px); }
 
-/* Tracks GPX (capa PRO) */
 .trk-panel { margin: 4px 0 2px 8px; display: grid; gap: 6px; }
 .trk-imp { min-height: 38px; border: 1px dashed var(--lime); border-radius: 9px; background: transparent; color: var(--lime); font-size: 14px; }
 .trk-help { margin: 0; font-size: 12px; color: var(--muted); }

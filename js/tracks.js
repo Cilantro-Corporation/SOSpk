@@ -1,15 +1,10 @@
-/* SOSpk — capa «Tracks» (GPX, KML, KMZ, TCX y GeoJSON en modo local; la versión Básica admite 1 track y PRO hasta 500).
-   Cada persona carga sus propios archivos en su dispositivo: se leen aquí, se guardan solo en el almacén del navegador/móvil
-   (IndexedDB) y no se envían a ningún sitio. Sin red, sin librerías. Solo lectura: no se exporta nada.
-   Las funciones puras (lector, simplificación, recorte) se prueban con tools/test-tracks.mjs. */
 (function (root) {
   'use strict';
 
   var MAX_BYTES = 15 * 1048576, MAX_PTS = 200000, MAX_TRACKS = 500, MAX_DRAW = 5000, MAX_BUDGET = 30000, MAX_WPT = 2000, MAX_DEPTH = 40;
-  var TOLS = [2, 10, 50]; // metros: detalle alto (zoom 17+), medio (14-16) y bajo
+  var TOLS = [2, 10, 50];
   var COLORS = ['#FF3B30', '#00B0FF', '#C6F400', '#FFB020', '#E040FB', '#00E5A0', '#FF7A00', '#FFFFFF'];
 
-  // ---------- Lector de GPX (sin DOM: sin entidades externas y comprobable en Node) ----------
   function num(s) { s = String(s).trim(); return /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s) ? parseFloat(s) : NaN; }
   function cleanName(s) { return String(s).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); }
   function decode(s) {
@@ -95,10 +90,8 @@
     return { tracks: tracks, wpts: wpts, points: total };
   }
 
-  // ---------- Otros formatos: KML, TCX, GeoJSON y KMZ ----------
-  // Todos devuelven lo mismo que parseGPX ({ tracks: [{ n, segs }], wpts, points } o { error }) y se reconocen por su CONTENIDO, no por la extensión.
   var FMT = { kml: 'KML', tcx: 'TCX' };
-  // Recorrido de un XML (sin DOM ni entidades): mismas protecciones que parseGPX. h = { root, open, close, text }; devuelve un código de error o null
+
   function xmlScan(text, h) {
     if (typeof text !== 'string' || !text.length) return 'empty';
     if (text.length > MAX_BYTES) return 'big';
@@ -127,8 +120,8 @@
           if (!err && m[5]) { stack.pop(); err = h.close(local, parent, stack); }
         }
         if (err) return err;
-      } else if (m[1] !== undefined) { if (h.text) h.text(m[1], stack); }              // CDATA: tal cual
-      else if (m[6] !== undefined) { if (h.text) h.text(decode(m[0]), stack); }        // texto: con sus entidades resueltas
+      } else if (m[1] !== undefined) { if (h.text) h.text(m[1], stack); }
+      else if (m[6] !== undefined) { if (h.text) h.text(decode(m[0]), stack); }
     }
     return stack.length ? 'bad' : null;
   }
@@ -137,7 +130,7 @@
       : code === 'many' ? 'El archivo tiene demasiados puntos (máximo 200.000).' : code === 'noroot' ? 'El archivo no es un ' + fmt + ' (falta la etiqueta principal).' : 'El archivo no es un ' + fmt + ' válido (XML mal formado).' };
   }
   function hasAnc(st, name) { for (var i = 0; i < st.length; i++) if (st[i].l === name) return true; return false; }
-  // «lon,lat[,alt] lon,lat…» (KML). Los espacios alrededor de las comas se toleran
+
   function kmlCoords(s) {
     var out = [], parts = s.replace(/\s*,\s*/g, ',').trim().split(/\s+/), i, c, lat, lon;
     for (i = 0; i < parts.length; i++) {
@@ -281,7 +274,6 @@
     return finish(tracks, wpts, total);
   }
 
-  // KMZ = un ZIP con un KML dentro. Se abre aquí mismo, con los límites de siempre contra archivos comprimidos enormes
   function u16(b, o) { return b[o] | (b[o + 1] << 8); }
   function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
   function ascii(b, o, n) { var s = '', i; for (i = 0; i < n; i++) s += String.fromCharCode(b[o + i]); return s; }
@@ -332,7 +324,6 @@
     });
   }
 
-  // Reconocer el formato por el contenido y leerlo
   function detect(text) {
     var s = String(text).replace(/^﻿/, '').replace(/^\s+/, '').slice(0, 4000), m, l;
     if (s.charAt(0) === '{' || s.charAt(0) === '[') return 'geojson';
@@ -353,10 +344,10 @@
     var s;
     try { s = new root.TextDecoder('utf-8').decode(u8); } catch (e) { return ascii(u8, 0, u8.length); }
     var m = /^\s*<\?xml[^>]*encoding\s*=\s*["']([\w-]+)["']/i.exec(s.slice(0, 200));
-    if (m && !/^utf-?8$/i.test(m[1])) { try { s = new root.TextDecoder(m[1]).decode(u8); } catch (e2) { /* se queda en UTF-8 */ } }
+    if (m && !/^utf-?8$/i.test(m[1])) { try { s = new root.TextDecoder(m[1]).decode(u8); } catch (e2) {   } }
     return s;
   }
-  // Lo que se le da al leer un archivo (ArrayBuffer o bytes): promesa de { tracks, wpts, points } o { error }
+
   function parseBytes(buf) {
     return new Promise(function (resolve) {
       try {
@@ -371,7 +362,6 @@
     });
   }
 
-  // ---------- Geometría ----------
   function hav(a, b) {
     var R = 6371008.8, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
     var s = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
@@ -389,7 +379,7 @@
     (wpts || []).forEach(function (p) { add(p.lat, p.lon); });
     return b;
   }
-  // Ramer–Douglas–Peucker iterativo (sin recursión) con tolerancia en metros
+
   function simplify(pts, tol) {
     var n = pts.length;
     if (n < 3) return pts.map(function (p) { return [p[0], p[1]]; });
@@ -400,7 +390,7 @@
     while (st.length) {
       var b = st.pop(), a = st.pop();
       if (b <= a + 1) continue;
-      // Tope de trabajo: un track preparado (zigzag de cientos de miles de puntos) no congela la app; se pasa a un método lineal
+
       if ((ops += b - a) > 2e7) return decimate(pts, tol, xs, ys);
       var dx = xs[b] - xs[a], dy = ys[b] - ys[a], l2 = dx * dx + dy * dy, md = -1, mi = -1;
       for (i = a + 1; i < b; i++) {
@@ -415,7 +405,7 @@
     for (i = 0; i < n; i++) if (keep[i]) out.push([+pts[i][0].toFixed(6), +pts[i][1].toFixed(6)]);
     return out;
   }
-  // Respaldo lineal de simplify: se queda con un punto cada «tol» metros (más el último)
+
   function decimate(pts, tol, xs, ys) {
     var out = [[+pts[0][0].toFixed(6), +pts[0][1].toFixed(6)]], lx = xs[0], ly = ys[0], n = pts.length, t2 = tol * tol;
     for (var i = 1; i < n - 1; i++) {
@@ -425,11 +415,10 @@
     out.push([+pts[n - 1][0].toFixed(6), +pts[n - 1][1].toFixed(6)]);
     return out;
   }
-  // Tres niveles de detalle por track: [[segmentos a 2 m], [a 10 m], [a 50 m]]
+
   function levelsOf(segs) { return TOLS.map(function (t) { return segs.map(function (s) { return simplify(s, t); }); }); }
   function levelForZoom(z) { return z >= 17 ? 0 : z >= 14 ? 1 : z >= 11 ? 2 : 3; }
 
-  // Recorta un segmento a la vista (b = [sur, oeste, norte, este]): conserva cada tramo entre dos puntos cuya caja toca la vista; tope de puntos
   function clip(seg, b, cap) {
     var n = seg.length, i, runs = [], run = null, total = 0;
     for (i = 0; i + 1 < n; i++) {
@@ -453,7 +442,6 @@
   }
   function fmtLen(m) { return m >= 1000 ? (m / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' km' : Math.round(m) + ' m'; }
 
-  // Convierte un GPX leído en registros listos para guardar
   function toRecords(parsed, fileName, startIndex) {
     var base = cleanName(String(fileName || 'Track').replace(/\.[^.]*$/, '')) || 'Track', out = [], k = 0, t0 = Date.now();
     function id() { return t0.toString(36) + '-' + (k++) + Math.floor(Math.random() * 1679616).toString(36); }
@@ -470,7 +458,6 @@
     return r && typeof r.id === 'string' && r.id.length < 80 && typeof r.n === 'string' && /^#[0-9a-fA-F]{6}$/.test(r.col) && Array.isArray(r.lv) && r.lv.length === 3 && Array.isArray(r.bb) && r.bb.length === 4 && r.bb.every(isFinite);
   }
 
-  // ---------- Almacén local (IndexedDB, con alternativa en memoria) ----------
   var DB = 'kmes-tracks', ST = 'tracks';
   function idbOpen() {
     return new Promise(function (res, rej) {
@@ -491,12 +478,9 @@
     });
   }
 
-  // ---------- Capa en el mapa y gestión ----------
-  // Pensada para muchos tracks (p. ej. una búsqueda con decenas de equipos): solo se dibuja lo que toca la vista, con el nivel de detalle
-  // que cabe en un presupuesto de puntos, y la lista y el filtro viven en Configuración.
   function lvAt(r, i) {
     if (i < 3) return r.lv[i] || [];
-    return r._l3 || (r._l3 = (r.lv[2] || []).map(function (s) { return simplify(s, 250); })); // vista general: ~250 m
+    return r._l3 || (r._l3 = (r.lv[2] || []).map(function (s) { return simplify(s, 250); }));
   }
   function countAt(r, i) { var n = 0; lvAt(r, i).forEach(function (s) { n += s.length; }); return n; }
   function touches(bb, b) { return bb[2] >= b[0] && bb[0] <= b[2] && bb[3] >= b[1] && bb[1] <= b[3]; }
@@ -504,15 +488,15 @@
 
   function create(o) {
     var map = o.map, L = o.L, toast = o.toast || function () {}, onChange = o.onChange || function () {}, onRemove = o.onRemove || function () {}, onManage = o.onManage || function () {};
-    // o.tip(layer, texto, registro): opcional, deja a la app poner el cartel con la foto en miniatura
+
     var recs = [], db = null, persist = false, shown = false, timer = 0, busy = false;
     var layer = L.layerGroup().addTo(map), canvas = L.canvas({ padding: 0.4 });
-    // Tope de tracks que se pueden tener ahora (la versión Básica admite 1; la app lo decide con o.cap) y aviso previo a importar (o.canAdd)
+
     function capNow() { var c = o.cap ? +o.cap() : MAX_TRACKS; return Math.max(0, Math.min(MAX_TRACKS, isFinite(c) ? c : MAX_TRACKS)); }
     function capLabel() { return o.capText ? o.capText() : String(MAX_TRACKS); }
 
     function put(r) { return db ? idbDo(db, 'readwrite', function (s) { return s.put(r); }).catch(function () { persist = false; }) : Promise.resolve(); }
-    function del(id) { return db ? idbDo(db, 'readwrite', function (s) { return s.delete(id); }).catch(function () { /* */ }) : Promise.resolve(); }
+    function del(id) { return db ? idbDo(db, 'readwrite', function (s) { return s.delete(id); }).catch(function () {   }) : Promise.resolve(); }
     function byId(id) { return recs.filter(function (r) { return r.id === id; })[0] || null; }
 
     function tip(text) { var d = document.createElement('span'); d.textContent = text; return d; }
@@ -522,7 +506,7 @@
       var z = map.getZoom(), bnd = map.getBounds().pad(0.3), b = [bnd.getSouth(), bnd.getWest(), bnd.getNorth(), bnd.getEast()];
       var vis = recs.filter(function (r) { return r.vis && r.bb[0] <= r.bb[2] && touches(r.bb, b); });
       if (!vis.length) return;
-      // Nivel de detalle por zoom; si hay demasiados puntos a la vista, uno más grueso, y como último recurso, muestreo
+
       var lvl = levelForZoom(z), total = 0;
       for (;;) {
         total = 0;
@@ -544,7 +528,7 @@
         function mark(p, fill, label) {
           if (!p || p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) return;
           var cm = L.circleMarker(p, { renderer: canvas, radius: 6.5, color: '#0B0B0B', weight: 2, fillColor: fill, fillOpacity: 1 });
-          // Con foto, el cartel del inicio y del fin la enseña en pequeño junto al nombre (lo resuelve la app)
+
           if (o.tip) o.tip(cm, label + ': ' + r.n, r); else cm.bindTooltip(tip(label + ': ' + r.n), { direction: 'top' });
           cm.addTo(layer);
         }
@@ -571,7 +555,7 @@
     function fit(r) {
       if (r && r.bb[0] <= r.bb[2]) map.fitBounds([[r.bb[0], r.bb[1]], [r.bb[2], r.bb[3]]], { maxZoom: 16, animate: false, padding: [30, 30] });
     }
-    // Varios archivos a la vez: se leen de uno en uno para no bloquear el móvil
+
     function importFiles(files) {
       if (busy || !files || !files.length) return;
       var list = Array.prototype.slice.call(files), done = 0, added = 0, bad = 0, skipped = 0, lastRec = null, firstMsg = '';
@@ -592,7 +576,7 @@
         rd.onerror = function () { bad++; next(); };
         rd.onload = function () {
           setTimeout(function () {
-            // GPX, KML, KMZ, TCX o GeoJSON: se reconoce por el contenido
+
             parseBytes(rd.result).then(function (res) {
               if (res.error) { bad++; firstMsg = firstMsg || res.error.replace(/\.$/, ''); next(); return; }
               var recsNew = toRecords(res, file.name, recs.length), room = Math.max(0, capNow() - recs.length);
@@ -611,7 +595,7 @@
 
     var input = null;
     function pick() {
-      if (o.canAdd && o.canAdd() === false) return; // en la versión Básica con el tope alcanzado, la app enseña el aviso de PRO
+      if (o.canAdd && o.canAdd() === false) return;
       if (!input) {
         input = document.createElement('input');
         input.type = 'file'; input.multiple = true; input.hidden = true;
@@ -628,7 +612,7 @@
       (kids || []).forEach(function (c) { if (c) e.appendChild(c); });
       return e;
     }
-    // Resumen para el panel de capas (la lista completa y la edición están en Configuración)
+
     function panel() {
       var box = h('div', { class: 'trk-panel' }), nVis = recs.filter(function (r) { return r.vis; }).length;
       box.appendChild(h('button', { type: 'button', class: 'trk-imp', text: '＋ Importar tracks (puedes elegir varios)', onclick: pick }));
